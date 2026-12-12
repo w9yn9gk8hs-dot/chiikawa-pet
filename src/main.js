@@ -24,18 +24,19 @@ const store = {
 };
 
 const DEFAULT_LINKS = [
-  { name: "酒馆", path: "~/SillyTavern" },
-  { name: "VEIL", path: "~/VEIL" },
-  { name: "记账", path: "~/Library/Mobile Documents/com~apple~CloudDocs/记账" }
+  { name: "酒馆", path: "http://127.0.0.1:8000" },
+  { name: "VEIL", path: "http://127.0.0.1:8787" },
+  { name: "记账", path: "http://127.0.0.1:8001/记账网页版.html" }
 ];
 const settings = Object.assign(
   { size: 1, opacity: 1, speech: 1, alwaysTop: true, water: false, links: DEFAULT_LINKS },
   store.get("settings", {})
 );
-/* 旧版快捷链接迁移：删 DSH，网址换成本地应用/文件夹路径（设置里可改） */
+/* 快捷打开迁移：旧版文件夹路径一律换成本地服务网址（设置里可改成网址或 .app 路径） */
 settings.links = DEFAULT_LINKS.map((d) => {
   const old = (settings.links || []).find((l) => l.name === d.name);
-  return { name: d.name, path: old && old.path ? old.path : d.path };
+  const keep = old && old.path && (/^https?:\/\//.test(old.path) || /\.app\/?$/.test(old.path));
+  return { name: d.name, path: keep ? old.path : d.path };
 });
 function saveSettings() { store.set("settings", settings); }
 
@@ -127,9 +128,22 @@ function pickLine(kind) {
 
 /* ---------------- 气泡 ---------------- */
 let bubbleTimer = null;
+/* 气泡自适应：按每个动作姿势图的实际头顶位置跟随，躺下/蹦起都保持正常间隔 */
+const POSE_TOP = { idle:.03, typing:.03, sleep:.225, hop:.065, sing:.03, think:.03, sad:.03 };
+function placeBubble() {
+  const r = $("#pet-img").getBoundingClientRect();
+  if (!r.height) return;
+  const topFrac = POSE_TOP[state] != null ? POSE_TOP[state] : .03;
+  const headTop = r.top + r.height * topFrac;
+  bubble.style.bottom = Math.round(window.innerHeight - headTop + 12) + "px";
+  const cx = r.left + r.width / 2;
+  bubble.style.left = Math.round(Math.max(86, Math.min(window.innerWidth - 86, cx))) + "px";
+}
+(function bubbleLoop() { if (bubble.classList.contains("show")) placeBubble(); requestAnimationFrame(bubbleLoop); })();
 function say(text, ms) {
   if (!document.querySelector(".panel:not([hidden])")) {
     bubbleText.textContent = text;
+    placeBubble();
     bubble.classList.add("show");
   }
   clearTimeout(bubbleTimer);
@@ -171,10 +185,12 @@ function startTypingFrames() {
   stopTypingFrames();
   typingFrameIdx = 0;
   petImg.src = TYPING_FRAMES[0];
+  app.dataset.typingFrame = "a";
   typingFrameTimer = setInterval(() => {
     typingFrameIdx = 1 - typingFrameIdx;
     petImg.src = TYPING_FRAMES[typingFrameIdx];
-  }, 180);
+    app.dataset.typingFrame = typingFrameIdx ? "b" : "a";
+  }, 150);
 }
 function stopTypingFrames() {
   if (typingFrameTimer) clearInterval(typingFrameTimer);
@@ -230,7 +246,7 @@ setInterval(() => {
   // 随机小动作
   if (state === "idle" && now > nextRandomAt && now > manualUntil && !panelOpen) {
     nextRandomAt = now + 18000 + Math.random() * 17000;
-    const act = ["hop", "hop", "sing", "sing", "think", "sleep"][Math.floor(Math.random() * 6)];
+    const act = ["hop", "hop", "sing", "sing", "think", "sleep", "sad"][Math.floor(Math.random() * 7)];
     const dur = act === "sleep" ? 22000 : 5500 + Math.random() * 2000;
     manualUntil = now + dur;
     setState(act, { duration: dur });
@@ -351,7 +367,16 @@ function renderQuickLinks() {
 }
 function openApp(link) {
   if (!link.path) { say("那个…路径还没填呢…"); return; }
-  if (invoke) {
+  if (/^https?:\/\//.test(link.path)) {
+    if (invoke) {
+      invoke("open_url", { url: link.path })
+        .then(() => say("嗯…打开" + link.name + "啦"))
+        .catch(() => say("呜…打不开，去设置里看看网址…"));
+    } else {
+      window.open(link.path, "_blank");
+      say("嗯…打开" + link.name + "啦");
+    }
+  } else if (invoke) {
     invoke("open_app", { path: link.path })
       .then(() => say("嗯…打开" + link.name + "啦"))
       .catch(() => say("呜…打不开，去设置里看看路径…"));
@@ -384,7 +409,8 @@ function renderMemos() {
     head.className = "diary-entry-head";
     const when = document.createElement("span");
     when.className = "diary-when";
-    when.textContent = fmtDiaryDate(memo.at || Date.now()) + "  " + fmtDiaryTime(memo.at || Date.now());
+    const _d = new Date(memo.at || Date.now());
+    when.textContent = (_d.getMonth() + 1) + "月" + _d.getDate() + "日 " + fmtDiaryTime(memo.at || Date.now());
     const del = document.createElement("button");
     del.className = "memo-del";
     del.textContent = "×";
@@ -554,13 +580,13 @@ function renderLinkEditor() {
     name.textContent = link.name;
     const input = document.createElement("input");
     input.value = link.path;
-    input.placeholder = "~/… 应用或文件夹路径";
+    input.placeholder = "http://127.0.0.1:端口 或 .app 路径";
     input.addEventListener("keydown", (e) => e.stopPropagation());
     input.addEventListener("change", () => {
       settings.links[i].path = input.value.trim();
       saveSettings();
       renderQuickLinks();
-      say("嗯…路径改好啦");
+      say("嗯…改好啦");
     });
     row.append(name, input);
     box.appendChild(row);
