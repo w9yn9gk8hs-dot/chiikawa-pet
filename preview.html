@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>吉伊桌宠 · 浏览器预览</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;min-height:100vh;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+    background:linear-gradient(160deg,#f7eef0 0%,#f3ece4 45%,#e9eef2 100%);color:#4a4038;
+    display:flex;flex-direction:column;align-items:center;padding:26px 16px 40px}
+  h1{font-size:21px;letter-spacing:.14em;margin:0 0 6px}
+  p.sub{margin:0 0 18px;color:#8a7d70;font-size:13.5px;text-align:center;line-height:1.7}
+  .bar{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-width:760px;margin-bottom:18px}
+  .bar button{border:1.5px solid #eee0d6;background:#fff;color:#4a4038;border-radius:999px;
+    padding:8px 17px;font-size:13.5px;cursor:pointer;font-family:inherit;
+    box-shadow:0 3px 10px rgba(90,72,58,.08);transition:all .15s}
+  .bar button:hover{border-color:#f2a7bb;background:#fdeef2;color:#e58ea0;transform:translateY(-1px)}
+  .bar button:active{transform:scale(.95)}
+  .desktop{position:relative;width:min(880px,96vw);height:880px;max-height:86vh;border-radius:24px;overflow:hidden;
+    background:
+      radial-gradient(560px 300px at 18% 12%,rgba(255,255,255,.75),transparent 60%),
+      radial-gradient(520px 340px at 86% 82%,rgba(246,195,205,.5),transparent 62%),
+      linear-gradient(155deg,#f3e9e2,#e8e4da 55%,#dde4e6);
+    box-shadow:0 24px 60px rgba(90,72,58,.22),inset 0 0 0 1.5px rgba(255,255,255,.65)}
+  .desktop::before{content:"";position:absolute;top:0;left:0;right:0;height:30px;
+    background:rgba(255,255,255,.55);backdrop-filter:blur(8px);
+    border-bottom:1px solid rgba(255,255,255,.7)}
+  .desktop::after{content:"模拟桌面 · 吉伊会趴在右下角";position:absolute;top:7px;left:16px;
+    font-size:12px;color:#8a7d70;letter-spacing:.08em}
+  iframe{position:absolute;right:8px;bottom:0;width:440px;height:860px;max-height:calc(100% - 30px);
+    border:none;background:transparent}
+  .tips{max-width:760px;margin-top:18px;background:rgba(255,255,255,.78);border:1.5px solid #f1e6dc;
+    border-radius:18px;padding:14px 20px;font-size:13px;line-height:1.9;color:#6b5d50}
+  .tips b{color:#e58ea0}
+</style>
+</head>
+<body>
+  <h1>吉伊桌宠 · 预览</h1>
+  <p class="sub">这是浏览器演示版，和装到 Mac 上的桌宠是同一套界面。<br/>点一点吉伊打开菜单，或者用下面的按钮点播动作。</p>
+  <div class="bar" id="bar">
+    <button data-act="typing">敲键盘</button>
+    <button data-act="sleep">趴小窝睡觉</button>
+    <button data-act="hop">蹦蹦跳跳</button>
+    <button data-act="sing">唱歌</button>
+    <button data-act="think">思考</button>
+    <button data-act="celebrate">干完庆祝</button>
+    <button data-act="sad">出错委屈</button>
+    <button data-act="idle">待机晃晃</button>
+    <button data-act="menu">打开菜单</button>
+  </div>
+  <div class="desktop">
+    <iframe id="pet-frame" src="src/index.html" title="吉伊桌宠预览"></iframe>
+  </div>
+  <div class="tips">
+    小提示：<b>点吉伊</b>打开菜单（备忘录 / 番茄钟 / 喝水提醒 / 设置都在里面）；<b>先点一下吉伊再敲键盘</b>，它会跟着敲；
+    放着不管约 100 秒它会自己趴进小窝睡觉。装到 Mac 上之后，它会一直趴在桌面右下角，敲任何软件的键盘它都会同步敲。
+  </div>
+<script>
+  var frame = document.getElementById("pet-frame");
+  document.getElementById("bar").addEventListener("click", function (e) {
+    var btn = e.target.closest("button[data-act]");
+    if (!btn) return;
+    frame.contentWindow.postMessage({ type: "pet-demo", action: btn.dataset.act }, "*");
+  });
+</script>
+</body>
+</html>
