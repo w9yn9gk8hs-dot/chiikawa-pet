@@ -28,21 +28,30 @@
     <div id="think-marks" aria-hidden="true"><span class="q q1">?</span><span class="q q2">?</span><span class="q q3">?</span><span class="q q4">?</span></div>
     <div id="zzz"><span class="z z1">z</span><span class="z z2">z</span><span class="z z3">Z</span></div>
     <div id="notes"><span class="note n1">&#9834;</span><span class="note n2">&#9835;</span><span class="note n3">&#9834;</span></div>
+    <div id="key-flash" aria-hidden="true"><i class="kf kf-l"></i><i class="kf kf-r"></i></div>
     <div id="pomo-badge" hidden></div>
   </div>
 
   <!-- 小菜单 -->
   <section id="menu" class="panel" hidden>
-    <header class="panel-head hero">
-      <div class="panel-title">
-        <span class="panel-kicker">CHIIKAWA · DESKTOP FRIEND</span>
-        <span class="panel-name">吉伊</span>
-        <span class="status-pill"><i></i><span class="panel-sub" id="menu-status">陪妈咪中…</span></span>
+    <header class="student-card">
+      <div class="sc-top"><span class="sc-title">学 生 证</span><span class="sc-school">吉伊小学校 · 陪妈咪班</span>
+        <button class="icon-btn close-btn" data-close aria-label="关闭">
+          <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+        </button>
       </div>
-      <span class="face-badge"><img class="mini-face" src="assets/chiikawa-face.png" alt="吉伊" draggable="false" /><i class="face-dot" aria-hidden="true"></i></span>
-      <button class="icon-btn close-btn" data-close aria-label="关闭">
-        <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
-      </button>
+      <div class="sc-body">
+        <figure class="sc-photo"><img src="assets/chiikawa-face.png" alt="吉伊" draggable="false" /><figcaption>吉伊</figcaption></figure>
+        <dl class="sc-info">
+          <div><dt>姓名</dt><dd class="sc-name">吉伊</dd></div>
+          <div><dt>生日</dt><dd>5 月 1 日</dd></div>
+          <div><dt>年龄</dt><dd>小小一只</dd></div>
+          <div><dt>爱好</dt><dd>吃甜甜的 · 唱歌</dd></div>
+          <div><dt>特长</dt><dd>敲键盘 · 蹦蹦跳</dd></div>
+        </dl>
+        <span class="sc-stamp" aria-hidden="true">乖<br/>宝宝</span>
+      </div>
+      <div class="sc-foot"><span class="status-pill"><i></i><span class="panel-sub" id="menu-status">陪妈咪中…</span></span><span class="sc-no">学号 0501</span></div>
     </header>
 
     <nav class="menu-grid">
@@ -65,27 +74,28 @@
     </nav>
 
     <div class="menu-section">
-      <div class="section-label">点播动作<em>PLAY</em></div>
+      <div class="section-label">课间活动</div>
       <div class="chip-row">
         <button class="chip" data-act="sing">唱歌</button>
         <button class="chip" data-act="hop">蹦蹦跳</button>
         <button class="chip" data-act="typing">敲键盘</button>
         <button class="chip" data-act="sleep">盖毯子睡</button>
         <button class="chip" data-act="think">思考</button>
+        <button class="chip" data-act="sad">委屈哭哭</button>
       </div>
     </div>
 
     <div class="menu-section">
-      <div class="section-label">快捷打开<em>OPEN</em></div>
+      <div class="section-label">快捷打开</div>
       <div class="chip-row" id="quick-links"></div>
     </div>
-    <div class="panel-foot"><span></span><em>chiikawa with mommy</em><span></span></div>
+    <div class="panel-foot"><span></span><em>吉伊陪妈咪上学啦</em><span></span></div>
   </section>
 
   <!-- 备忘录（日记本） -->
   <section id="memo" class="panel" hidden>
     <header class="panel-head">
-      <div class="panel-title"><span class="panel-kicker">DIARY · MEMO</span><span class="panel-name">备忘录</span><span class="panel-sub">吉伊的日记本…</span></div>
+      <div class="panel-title"><span class="panel-name">备忘录</span><span class="panel-sub">吉伊的日记本…</span></div>
       <img class="mini-face small" src="assets/chiikawa-face.png" alt="" draggable="false" />
       <button class="icon-btn" data-back aria-label="返回"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     </header>
@@ -101,7 +111,7 @@
   <!-- 番茄钟 -->
   <section id="pomo" class="panel" hidden>
     <header class="panel-head">
-      <div class="panel-title"><span class="panel-kicker">FOCUS · POMODORO</span><span class="panel-name">番茄钟</span><span class="panel-sub">吉伊陪妈咪专注…</span></div>
+      <div class="panel-title"><span class="panel-name">番茄钟</span><span class="panel-sub">吉伊陪妈咪专注…</span></div>
       <img class="mini-face small" src="assets/chiikawa-face.png" alt="" draggable="false" />
       <button class="icon-btn" data-back aria-label="返回"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     </header>
@@ -127,7 +137,7 @@
   <!-- 设置 -->
   <section id="settings" class="panel" hidden>
     <header class="panel-head">
-      <div class="panel-title"><span class="panel-kicker">SETTINGS</span><span class="panel-name">设置</span><span class="panel-sub">把吉伊调成妈咪喜欢的样子</span></div>
+      <div class="panel-title"><span class="panel-name">设置</span><span class="panel-sub">把吉伊调成妈咪喜欢的样子</span></div>
       <img class="mini-face small" src="assets/chiikawa-face.png" alt="" draggable="false" />
       <button class="icon-btn" data-back aria-label="返回"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     </header>
@@ -148,7 +158,7 @@
       <button class="switch" id="set-top" role="switch" aria-checked="true"><span></span></button>
     </div>
     <div class="setting">
-      <label>快捷应用路径</label>
+      <label>快捷打开网址</label>
       <div id="link-editor"></div>
     </div>
     <p class="panel-note">开机自启：系统设置 → 通用 → 登录项，把「吉伊桌宠」加进去就可以啦。</p>
