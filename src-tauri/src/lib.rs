@@ -31,6 +31,50 @@ fn open_url(url: String) -> Result<(), String> {
     cmd.spawn().map(|_| ()).map_err(|e| e.to_string())
 }
 
+/// 打开本地应用/文件夹/文件（快捷打开用，不走浏览器）。
+/// 路径支持 ~/ 展开；macOS 用系统 open，.app、文件夹、文件都可。
+#[tauri::command]
+fn open_app(path: String) -> Result<(), String> {
+    let trimmed = path.trim();
+    if trimmed.is_empty() {
+        return Err("路径为空".into());
+    }
+    let expanded = if let Some(rest) = trimmed.strip_prefix("~/") {
+        let home = std::env::var("HOME").map_err(|_| "找不到 HOME".to_string())?;
+        format!("{home}/{rest}")
+    } else {
+        trimmed.to_string()
+    };
+    if !std::path::Path::new(&expanded).exists() {
+        return Err(format!("路径不存在: {expanded}"));
+    }
+    #[cfg(target_os = "macos")]
+    let mut cmd = {
+        let mut c = std::process::Command::new("open");
+        c.arg(&expanded);
+        c
+    };
+    #[cfg(target_os = "windows")]
+    let mut cmd = {
+        let mut c = std::process::Command::new("cmd");
+        c.args(["/C", "start", "", &expanded]);
+        c
+    };
+    #[cfg(all(not(target_os = "macos"), not(target_os = "windows")))]
+    let mut cmd = {
+        let mut c = std::process::Command::new("xdg-open");
+        c.arg(&expanded);
+        c
+    };
+    let mut child = cmd.spawn().map_err(|e| e.to_string())?;
+    // open 失败时（比如路径不对）会很快以非零码退出，短暂等一下把错误报给前端
+    std::thread::sleep(std::time::Duration::from_millis(350));
+    match child.try_wait() {
+        Ok(Some(status)) if !status.success() => Err("打开失败，请检查路径".into()),
+        _ => Ok(()),
+    }
+}
+
 #[tauri::command]
 fn set_always_on_top(window: WebviewWindow, on: bool) -> Result<(), String> {
     window.set_always_on_top(on).map_err(|e| e.to_string())
@@ -85,6 +129,7 @@ pub fn run() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
             open_url,
+            open_app,
             set_always_on_top,
             set_click_through,
             reset_position,
