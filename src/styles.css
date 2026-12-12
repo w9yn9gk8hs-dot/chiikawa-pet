@@ -408,7 +408,7 @@ input[type="range"]::-webkit-slider-thumb:hover{transform:scale(1.12)}
 .water-every{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;color:#8d7f7a}
 .water-btns{margin-top:11px}
 
-/* ---------- 喂吉伊小游戏 ---------- */
+/* ---------- 吉伊窝 ---------- */
 .room{position:relative;height:196px;border-radius:19px;overflow:hidden;margin-bottom:11px;
   border:1px solid #f3dde3;
   background:
@@ -744,11 +744,9 @@ input[type="range"]::-webkit-slider-thumb:hover{transform:scale(1.12)}
   box-shadow:0 18px 36px rgba(217,150,170,.17),0 4px 10px rgba(105,78,88,.05),inset 0 2px 8px rgba(255,255,255,.95),inset 0 -12px 22px rgba(247,205,216,.4)}
 .pomo-time{padding-bottom:0;font-size:40px}
 .ring-leaf,.clock-num,.pomo-phase{display:none}
-/* 游戏动作七个 */
+/* 吉伊窝动作入口 */
 .game-actions{grid-template-columns:repeat(4,1fr)}
 .game-actions button{font-size:11.5px;padding:9px 2px 7px}
-.ga-photo::before{left:4px;top:8px;width:19px;height:14px;border:2px solid #d98aa1;border-radius:5px;background:#fff}
-.ga-photo::after{left:10px;top:11px;width:7px;height:7px;border:2px solid #d98aa1;border-radius:50%;background:#fdeef2}
 /* 吉伊在房间里轻轻呼吸摆动，不死板 */
 .feed-pet-wrap{animation:room-bob 3.6s ease-in-out infinite}
 .feed-pet-wrap.eating{animation:chew-wrap .56s cubic-bezier(.45,0,.35,1) infinite}
@@ -763,32 +761,82 @@ input[type="range"]::-webkit-slider-thumb:hover{transform:scale(1.12)}
 .tryon-outfit svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .clothes-item{background:linear-gradient(165deg,#fff,#fdf3f7 70%,#fbeef3)}
 .clothes-item svg{width:52px;height:52px;filter:drop-shadow(0 4px 6px rgba(200,140,160,.18))}
-/* 拍照 */
-.photo-stage{position:relative;height:300px;border-radius:21px;overflow:hidden;border:1px solid #f3dde3;margin-bottom:11px;
-  background:linear-gradient(180deg,#fdf3f5 0%,#fff9f7 58%,#f7e8dd 58.2%,#f3e2d2 100%);
-  box-shadow:inset 0 1px 0 #fff,0 9px 22px rgba(217,150,170,.13)}
-.photo-room .pr-window{position:absolute;left:22px;top:24px;width:66px;height:78px;border-radius:12px;
-  background:linear-gradient(180deg,#eaf3f7,#fdf6ec);border:4px solid #fff;box-shadow:0 0 0 1px #ecd9de}
-.photo-room .pr-window::after{content:"";position:absolute;right:9px;top:10px;width:16px;height:16px;border-radius:50%;
-  background:radial-gradient(circle,#ffe9b8,#ffd98a);box-shadow:0 0 12px rgba(255,217,138,.9)}
-.photo-room .pr-rug{position:absolute;left:50%;bottom:34px;transform:translateX(-50%);width:190px;height:42px;border-radius:50%;
-  background:radial-gradient(ellipse at center,#fbe9ee 0 55%,#f6d7df 56% 78%,#efc3d0 79%)}
-.pr-spark{position:absolute;font-style:normal;color:#e8c98a;text-shadow:0 2px 8px rgba(232,201,138,.6);animation:q-float 2.8s ease-in-out infinite}
-.pr-spark.s1{right:38px;top:34px;font-size:22px}.pr-spark.s2{right:72px;top:86px;font-size:15px;animation-delay:1s}
-.photo-pet-wrap{position:absolute;left:50%;bottom:42px;width:158px;transform:translateX(-50%);z-index:2}
-#photo-pet{display:block;width:100%}
-#photo-pet.pose-pop{animation:pose-pop .45s cubic-bezier(.22,1,.36,1)}
-@keyframes pose-pop{0%{transform:scale(.92) translateY(6px)}55%{transform:scale(1.04) translateY(-5px)}100%{transform:scale(1)}}
-#photo-outfit{position:absolute;inset:0;pointer-events:none}
-#photo-outfit svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-.photo-flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:5}
-.photo-flash.go{animation:flash .5s ease-out}
-@keyframes flash{0%{opacity:0}18%{opacity:.95}100%{opacity:0}}
-.photo-caption{position:absolute;left:0;right:0;bottom:10px;text-align:center;font-size:13px;font-weight:650;
-  letter-spacing:.28em;color:#cf7d97}
-.photo-poses{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
-.photo-poses button{border:1px solid #f0dde2;background:linear-gradient(180deg,#fff,#fdf3f5);border-radius:13px;
-  padding:9px 2px;font-family:inherit;font-size:12px;font-weight:650;color:#7a6d68;cursor:pointer;transition:all .18s}
-.photo-poses button:hover{transform:translateY(-2px);color:#cf7d97}
-.photo-poses button.sel{border-color:#eaa9bd;background:linear-gradient(180deg,#f6c3d1,#efa9bd);color:#fff;
-  box-shadow:0 6px 14px rgba(217,138,161,.35)}
+
+/* ===== 吉伊窝改版：衣服立体 / 面板框架 / 陪玩新动作 ===== */
+/* 衣服立体感：投影+厚度边缘+贴身暗角，不再像纸贴 */
+#pet-outfit svg,#feed-outfit svg,.tryon-outfit svg{
+  filter:drop-shadow(0 5px 5px rgba(155,95,115,.28)) drop-shadow(0 1.5px 1.5px rgba(120,75,90,.22))}
+.wear-layer{transform-origin:50% 52%}
+#pet-outfit::after,#feed-outfit::after{content:"";position:absolute;left:22%;right:22%;bottom:4%;height:9%;
+  border-radius:50%;background:radial-gradient(ellipse at center,rgba(150,100,110,.20),transparent 70%);
+  pointer-events:none;z-index:-1}
+.clothes-item svg{filter:drop-shadow(0 6px 7px rgba(200,140,160,.30)) drop-shadow(0 2px 2px rgba(150,100,120,.18))}
+
+/* 面板框架优化：四功能无解释小字、无顶部贴纸胶带，日记居中+三便签右上对齐 */
+.menu-grid{height:162px;margin:0 0 11px}
+.menu-grid .menu-item::before{display:none!important}
+.menu-grid .menu-item small{display:none!important}
+.menu-grid .menu-item .card-arrow{display:none!important}
+.menu-grid .menu-item[data-open="memo"]{left:50%;top:4px;width:172px;height:154px;
+  transform:translateX(-60%) rotate(-.5deg);justify-content:center;gap:7px;
+  border-radius:12px 20px 20px 12px}
+.menu-grid .menu-item[data-open="memo"]:hover{transform:translateX(-60%) translateY(-2px) rotate(0)}
+.menu-grid .menu-item:not([data-open="memo"]){right:0;width:92px;min-height:48px;
+  display:flex;align-items:center;justify-content:center;text-align:center;
+  padding:8px 8px;border-radius:14px}
+.menu-grid .menu-item:not([data-open="memo"]) svg{position:static;width:15px;height:15px;padding:4px;margin-bottom:3px}
+.menu-grid .menu-item:not([data-open="memo"]) span{font-size:13px;letter-spacing:.14em;margin:0}
+.menu-grid .menu-item[data-open="pomo"]{top:2px}
+.menu-grid .menu-item[data-open="feed"]{top:57px}
+.menu-grid .menu-item[data-open="settings"]{top:112px}
+
+/* 吉伊窝动作入口：6 个，3 列两行 */
+.game-actions{grid-template-columns:repeat(3,1fr)}
+.ga-photo{display:none}
+
+/* 陪玩新动作 */
+.feed-pet-wrap.play-chase{animation:play-chase 2.3s cubic-bezier(.45,0,.35,1) forwards}
+@keyframes play-chase{
+  0%{transform:translateX(calc(-50% - 58px)) translateY(0) scale(1,1)}
+  12%{transform:translateX(calc(-50% - 40px)) translateY(-11px) rotate(3deg) scale(.98,1.03)}
+  24%{transform:translateX(calc(-50% - 22px)) translateY(0) scale(1.05,.94)}
+  38%{transform:translateX(calc(-50% - 2px)) translateY(-12px) rotate(3deg) scale(.98,1.03)}
+  52%{transform:translateX(calc(-50% + 18px)) translateY(0) scale(1.05,.94)}
+  66%{transform:translateX(calc(-50% + 38px)) translateY(-12px) rotate(3deg) scale(.98,1.03)}
+  80%{transform:translateX(calc(-50% + 54px)) translateY(0) scale(1.06,.93)}
+  90%{transform:translateX(calc(-50% + 60px)) translateY(-6px) scale(1,1.02)}
+  100%{transform:translateX(calc(-50% + 58px)) translateY(0) scale(1,1)}}
+.feed-pet-wrap.play-sing{animation:play-sing 1.15s ease-in-out infinite}
+@keyframes play-sing{0%,100%{transform:translateX(-50%) rotate(-3.4deg) translateY(0)}
+  50%{transform:translateX(-50%) rotate(3.4deg) translateY(-5px)}}
+.play-notes{position:absolute;inset:0;z-index:5;pointer-events:none;opacity:0;transition:opacity .3s;color:#d9a9ba}
+.play-notes.on{opacity:1}
+.play-notes span{position:absolute;font-size:19px;animation:note-float 2.4s ease-in-out infinite;
+  text-shadow:0 2px 8px rgba(255,255,255,.85)}
+.play-notes span:nth-child(1){left:34%;top:38px}
+.play-notes span:nth-child(2){right:30%;top:26px;animation-delay:.8s;font-size:23px}
+.play-notes span:nth-child(3){right:40%;top:64px;animation-delay:1.6s;font-size:15px}
+.feed-pet-wrap.play-peek{animation:play-peek 2.7s cubic-bezier(.45,0,.35,1) forwards}
+@keyframes play-peek{
+  0%{transform:translateX(-50%) translateY(0) scale(1,1)}
+  18%{transform:translateX(calc(-50% - 74px)) translateY(26px) scale(.96,.9)}
+  38%{transform:translateX(calc(-50% - 78px)) translateY(34px) scale(.95,.86)}
+  58%{transform:translateX(calc(-50% - 78px)) translateY(20px) rotate(-4deg) scale(.97,.94)}
+  76%{transform:translateX(calc(-50% - 76px)) translateY(30px) rotate(4deg) scale(.96,.9)}
+  100%{transform:translateX(calc(-50% - 74px)) translateY(24px) rotate(0) scale(.97,.93)}}
+.feed-pet-wrap.play-pat{animation:play-pat .85s cubic-bezier(.45,0,.35,1) 3}
+@keyframes play-pat{0%,100%{transform:translateX(-50%) scale(1,1) translateY(0)}
+  35%{transform:translateX(-50%) scale(1.07,.9) translateY(4px)}
+  65%{transform:translateX(-50%) scale(.98,1.03) translateY(-2px)}}
+.pat-hand{position:absolute;left:50%;top:34px;z-index:6;width:54px;height:40px;pointer-events:none;
+  transform:translateX(-50%);animation:pat-hand .85s cubic-bezier(.45,0,.35,1) 3}
+.pat-hand i{display:block;width:46px;height:34px;margin:auto;border-radius:46% 54% 48% 52%/62% 64% 38% 38%;
+  background:radial-gradient(circle at 38% 30%,#ffe9dd,#f8cdb8 70%,#efbda3);
+  box-shadow:0 6px 12px rgba(190,130,105,.28),inset 0 -5px 9px rgba(220,155,125,.35)}
+.pat-hand i::before{content:"";position:absolute;left:9px;top:-7px;width:36px;height:16px;
+  background:radial-gradient(circle 6px at 6px 10px,#f8cdb8 6px,transparent 7px),
+             radial-gradient(circle 6.5px at 17px 7px,#fad2bf 6.5px,transparent 7.5px),
+             radial-gradient(circle 6px at 28px 9px,#f8cdb8 6px,transparent 7px)}
+@keyframes pat-hand{0%,100%{transform:translateX(-50%) translateY(-16px) rotate(-5deg)}
+  35%{transform:translateX(-50%) translateY(9px) rotate(2deg)}
+  65%{transform:translateX(-50%) translateY(-8px) rotate(-3deg)}}
