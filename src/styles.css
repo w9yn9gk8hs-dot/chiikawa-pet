@@ -25,7 +25,7 @@ html,body{margin:0;height:100%;background:transparent;overflow:hidden;
   transform:translateX(-50%);transform-origin:50% 96%;z-index:3;will-change:transform}
 #pet-img{display:block;width:100%;height:auto;pointer-events:none;
   filter:drop-shadow(0 6px 10px rgba(96,72,60,.18))}
-#ground-shadow{position:absolute;left:50%;bottom:4px;width:calc(100px * var(--pet-scale));height:14px;
+#ground-shadow{position:absolute;left:50%;bottom:calc(4px * var(--pet-scale));width:calc(100px * var(--pet-scale));height:calc(14px * var(--pet-scale));
   transform:translateX(-50%);border-radius:50%;z-index:1;
   background:radial-gradient(ellipse at center,rgba(74,60,50,.26),rgba(74,60,50,0) 68%)}
 #pomo-badge{position:absolute;right:6px;top:16px;background:#fff;color:var(--pink-deep);
