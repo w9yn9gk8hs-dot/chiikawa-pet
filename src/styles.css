@@ -83,8 +83,13 @@ html,body{margin:0;height:100%;background:transparent;overflow:hidden;
   50%{transform:translateX(-50%) rotate(.9deg) translateY(-2px)}}
 [data-state="idle"] #pet-wrap{animation:sway 4.2s ease-in-out infinite}
 
-/* 敲键盘：身体不动，左右手两帧交替（JS 切图） */
-[data-state="typing"] #pet-wrap{animation:none}
+/* 敲键盘：左右手两帧交替（JS 切图）+ 身体极轻微律动，不僵硬不整身晃 */
+@keyframes typing-bob{0%,100%{transform:translateX(-50%) translateY(0) rotate(-.35deg)}
+  30%{transform:translateX(-50%) translateY(.8px) rotate(.25deg)}
+  55%{transform:translateX(-50%) translateY(-.6px) rotate(.45deg)}
+  80%{transform:translateX(-50%) translateY(.6px) rotate(-.2deg)}}
+[data-state="typing"] #pet-wrap{animation:typing-bob 1.15s cubic-bezier(.45,0,.35,1) infinite}
+[data-state="typing"] #pet-img{transition:opacity .06s linear}
 
 @keyframes breathe{0%,100%{transform:translateX(-50%) translateY(0) scale(1,1)}
   50%{transform:translateX(-50%) translateY(1.5px) scale(1.008,.992)}}
@@ -111,7 +116,7 @@ html,body{margin:0;height:100%;background:transparent;overflow:hidden;
 @keyframes sad-shake{0%,100%{transform:translateX(-50%) scale(1,.985)}
   25%{transform:translateX(calc(-50% - 1.5px)) rotate(-.8deg) scale(1,.985)}
   75%{transform:translateX(calc(-50% + 1.5px)) rotate(.8deg) scale(1,.985)}}
-[data-state="sad"] #pet-wrap{animation:sad-shake .6s ease-in-out 3,sway 4.2s ease-in-out 1.9s infinite}
+[data-state="sad"] #pet-wrap{animation:sad-shake .85s cubic-bezier(.45,0,.35,1) 2,sway 4.6s ease-in-out 1.8s infinite}
 
 /* 被戳：轻轻弹一下 */
 @keyframes poke-bounce{0%{transform:scale(1,1)}40%{transform:scale(1.05,.94)}72%{transform:scale(.985,1.03)}100%{transform:scale(1,1)}}
@@ -335,7 +340,27 @@ input[type="range"]::-webkit-slider-thumb:hover{transform:scale(1.12)}
   -webkit-user-select:text;user-select:text;transition:border-color .18s,box-shadow .18s}
 .link-row input:focus{border-color:#efc3d0;background:#fff;box-shadow:0 0 0 3.5px #fbe9ee}
 
-/* ---------- 学生证（菜单顶部） ---------- */
+
+/* 哭哭掉眼泪：泪滴从眼睛滑下，大小/节奏错开，精细柔和 */
+#tears{position:absolute;inset:0;z-index:4;pointer-events:none;opacity:0;transition:opacity .35s ease}
+[data-state="sad"] #tears{opacity:1}
+#tears .tear{position:absolute;width:7.5%;aspect-ratio:.72;border-radius:60% 60% 65% 65%/78% 78% 55% 55%;
+  background:radial-gradient(circle at 34% 26%,rgba(255,255,255,.95),rgba(190,228,248,.92) 42%,rgba(143,204,238,.9));
+  box-shadow:inset -1px -2px 3px rgba(110,180,220,.35),0 1px 3px rgba(120,180,215,.35);
+  opacity:0;will-change:transform,opacity}
+#tears .t1{left:29.5%;top:39%;animation:tear-fall 1.9s cubic-bezier(.45,0,.65,1) infinite}
+#tears .t2{left:63.5%;top:39%;animation:tear-fall 1.9s cubic-bezier(.45,0,.65,1) .55s infinite}
+#tears .t3{left:31%;top:40%;width:5.5%;animation:tear-fall 2.3s cubic-bezier(.45,0,.65,1) 1.05s infinite}
+#tears .t4{left:62%;top:40%;width:5.5%;animation:tear-fall 2.3s cubic-bezier(.45,0,.65,1) 1.55s infinite}
+@keyframes tear-fall{
+  0%{transform:translateY(0) scale(.55);opacity:0}
+  14%{transform:translateY(6%) scale(.9);opacity:.95}
+  30%{transform:translateY(55%) scale(1);opacity:1}
+  68%{transform:translateY(210%) scale(.96,1.08);opacity:.95}
+  88%{transform:translateY(330%) scale(.9,1.12);opacity:.55}
+  100%{transform:translateY(400%) scale(.8,1.15);opacity:0}}
+
+/* ---------- 吉伊卡哇证（菜单顶部） ---------- */
 .student-card{position:relative;margin-bottom:13px;border-radius:18px;overflow:hidden;
   background:
     repeating-linear-gradient(0deg,transparent 0 21px,rgba(240,214,222,.16) 21px 22px),
@@ -345,25 +370,19 @@ input[type="range"]::-webkit-slider-thumb:hover{transform:scale(1.12)}
   width:44px;height:7px;border-radius:99px;background:#f6e3e9;box-shadow:inset 0 1px 2px rgba(180,130,145,.25)}
 .sc-top{display:flex;align-items:center;gap:8px;padding:19px 13px 8px;
   background:linear-gradient(90deg,#fbe9ee,#fdf3f5 60%,#eef3f5);border-bottom:1px dashed #f0d3dc}
-.sc-title{font-size:14px;font-weight:750;letter-spacing:.34em;color:#cf7d97}
-.sc-school{flex:1;font-size:10.5px;letter-spacing:.1em;color:#b3a49d}
+.sc-title{flex:1;font-size:14.5px;font-weight:750;letter-spacing:.3em;color:#cf7d97}
 .sc-top .close-btn{width:26px;height:26px}
 .sc-top .close-btn:hover{transform:none}
-.sc-body{display:flex;gap:13px;padding:12px 14px 4px;position:relative}
-.sc-photo{margin:0;flex:none;width:74px;text-align:center}
-.sc-photo img{display:block;width:74px;height:92px;object-fit:cover;object-position:50% 38%;
+.sc-body{display:flex;gap:13px;padding:12px 14px 10px;position:relative;align-items:center}
+.sc-photo{margin:0;flex:none;width:88px;text-align:center}
+.sc-photo img{display:block;width:88px;height:110px;object-fit:cover;object-position:50% 38%;
   border-radius:8px;background:#fdf1f4;border:3px solid #fff;
   box-shadow:0 0 0 1px #f0d3dc,0 4px 12px rgba(217,150,170,.14)}
-.sc-photo figcaption{margin-top:4px;font-size:10px;letter-spacing:.3em;color:#c9a3b2}
-.sc-info{flex:1;margin:1px 0 0;display:flex;flex-direction:column;gap:5.5px;min-width:0}
+.sc-info{flex:1;margin:1px 0 0;display:flex;flex-direction:column;gap:8px;min-width:0}
 .sc-info div{display:flex;align-items:baseline;gap:9px;border-bottom:1px dotted #f0dde2;padding-bottom:4px}
 .sc-info dt{flex:none;width:30px;font-size:10.5px;font-weight:650;letter-spacing:.18em;color:#d5a3b3}
 .sc-info dd{margin:0;font-size:12.5px;color:#554e4a;letter-spacing:.05em;white-space:nowrap}
 .sc-info .sc-name{font-size:17px;font-weight:750;letter-spacing:.22em;color:#3d3835}
-.sc-stamp{position:absolute;right:12px;bottom:8px;width:42px;height:42px;border-radius:50%;
-  border:1.6px solid rgba(224,138,163,.65);color:rgba(207,110,140,.8);
-  display:grid;place-items:center;text-align:center;font-size:10.5px;font-weight:750;line-height:1.25;
-  letter-spacing:.14em;transform:rotate(-11deg);background:rgba(253,241,244,.55)}
 .sc-foot{display:flex;align-items:center;justify-content:space-between;padding:7px 14px 11px}
 .sc-no{font-size:10px;letter-spacing:.16em;color:#c6bab2}
 
@@ -382,12 +401,12 @@ input[type="range"]::-webkit-slider-thumb:hover{transform:scale(1.12)}
   transform:translateX(-50%);z-index:4;pointer-events:none;opacity:0;transition:opacity .2s}
 [data-state="typing"] #key-flash{opacity:1}
 #key-flash .kf{position:absolute;bottom:9px;width:17px;height:7px;border-radius:3px;
-  background:rgba(255,255,255,.0);transition:background .07s}
+  background:rgba(255,255,255,.0);transition:background .12s ease,box-shadow .12s ease,transform .12s ease}
 #key-flash .kf-l{left:24%}
 #key-flash .kf-r{right:20%}
 [data-state="typing"][data-typing-frame="a"] .kf-l,
 [data-state="typing"][data-typing-frame="b"] .kf-r{background:rgba(247,205,216,.95);
-  box-shadow:0 0 9px rgba(239,169,189,.9)}
+  box-shadow:0 0 9px rgba(239,169,189,.9);transform:translateY(1px)}
 
 /* ---------- 脚下阴影对应每个动作 ---------- */
 #ground-shadow{transition:width .35s ease,height .35s ease,opacity .35s ease}
@@ -398,34 +417,33 @@ input[type="range"]::-webkit-slider-thumb:hover{transform:scale(1.12)}
 [data-state="think"] #ground-shadow{width:calc(96px * var(--pet-scale));opacity:.85}
 [data-state="idle"] #ground-shadow{width:calc(100px * var(--pet-scale));opacity:1}
 
-/* ---------- 蹦蹦跳：来回蹦跳走动 + 转身 ---------- */
+/* ---------- 蹦蹦跳：正常来回蹦跳走动，绝不翻面；朝移动方向轻微倾斜 ---------- */
 @keyframes hop-travel{
-  0%{transform:translateX(calc(-50% - 40px)) translateY(0) scale(1.05,.94) scaleX(1)}
-  9%{transform:translateX(calc(-50% - 26px)) translateY(-27px) scale(.98,1.03) scaleX(1)}
-  18%{transform:translateX(calc(-50% - 12px)) translateY(0) scale(1.06,.93) scaleX(1)}
-  27%{transform:translateX(calc(-50% + 2px)) translateY(-29px) scale(.98,1.03) scaleX(1)}
-  36%{transform:translateX(calc(-50% + 16px)) translateY(0) scale(1.06,.93) scaleX(1)}
-  45%{transform:translateX(calc(-50% + 30px)) translateY(-27px) scale(.98,1.03) scaleX(1)}
-  54%{transform:translateX(calc(-50% + 40px)) translateY(0) scale(1.05,.94) scaleX(-1)}
-  63%{transform:translateX(calc(-50% + 26px)) translateY(-27px) scale(.98,1.03) scaleX(-1)}
-  72%{transform:translateX(calc(-50% + 12px)) translateY(0) scale(1.06,.93) scaleX(-1)}
-  81%{transform:translateX(calc(-50% - 2px)) translateY(-29px) scale(.98,1.03) scaleX(-1)}
-  90%{transform:translateX(calc(-50% - 16px)) translateY(0) scale(1.06,.93) scaleX(-1)}
-  97%{transform:translateX(calc(-50% - 30px)) translateY(-24px) scale(.98,1.03) scaleX(-1)}
-  100%{transform:translateX(calc(-50% - 40px)) translateY(0) scale(1.05,.94) scaleX(1)}}
-[data-state="hop"] #pet-wrap{animation:hop-travel 3.4s cubic-bezier(.33,0,.4,1) infinite}
+  0%{transform:translateX(calc(-50% - 38px)) translateY(0) rotate(0deg) scale(1.03,.96)}
+  7%{transform:translateX(calc(-50% - 30px)) translateY(-13px) rotate(2.2deg) scale(.995,1.015)}
+  14%{transform:translateX(calc(-50% - 21px)) translateY(-24px) rotate(2.8deg) scale(.99,1.02)}
+  21%{transform:translateX(calc(-50% - 12px)) translateY(-13px) rotate(2deg) scale(.995,1.01)}
+  28%{transform:translateX(calc(-50% - 4px)) translateY(0) rotate(.6deg) scale(1.045,.945)}
+  35%{transform:translateX(calc(-50% + 4px)) translateY(-13px) rotate(2.2deg) scale(.995,1.015)}
+  42%{transform:translateX(calc(-50% + 13px)) translateY(-24px) rotate(2.8deg) scale(.99,1.02)}
+  49%{transform:translateX(calc(-50% + 22px)) translateY(-13px) rotate(2deg) scale(.995,1.01)}
+  56%{transform:translateX(calc(-50% + 30px)) translateY(0) rotate(0deg) scale(1.04,.95)}
+  63%{transform:translateX(calc(-50% + 38px)) translateY(-4px) rotate(-1.4deg) scale(1.01,.99)}
+  70%{transform:translateX(calc(-50% + 30px)) translateY(-15px) rotate(-2.4deg) scale(.995,1.015)}
+  77%{transform:translateX(calc(-50% + 21px)) translateY(-24px) rotate(-2.8deg) scale(.99,1.02)}
+  84%{transform:translateX(calc(-50% + 12px)) translateY(-13px) rotate(-2deg) scale(.995,1.01)}
+  90%{transform:translateX(calc(-50% + 4px)) translateY(0) rotate(-.6deg) scale(1.045,.945)}
+  95%{transform:translateX(calc(-50% - 14px)) translateY(-16px) rotate(-2.4deg) scale(.995,1.015)}
+  100%{transform:translateX(calc(-50% - 38px)) translateY(0) rotate(0deg) scale(1.03,.96)}}
+[data-state="hop"] #pet-wrap{animation:hop-travel 3.6s cubic-bezier(.37,0,.35,1) infinite}
 @keyframes hop-shadow-travel{
-  0%{left:calc(50% - 40px);transform:translateX(-50%) scaleX(1);opacity:.95}
-  9%{left:calc(50% - 26px);transform:translateX(-50%) scaleX(.72);opacity:.55}
-  18%{left:calc(50% - 12px);transform:translateX(-50%) scaleX(1);opacity:.95}
-  27%{left:calc(50% + 2px);transform:translateX(-50%) scaleX(.72);opacity:.55}
-  36%{left:calc(50% + 16px);transform:translateX(-50%) scaleX(1);opacity:.95}
-  45%{left:calc(50% + 30px);transform:translateX(-50%) scaleX(.72);opacity:.55}
-  54%{left:calc(50% + 40px);transform:translateX(-50%) scaleX(1);opacity:.95}
-  63%{left:calc(50% + 26px);transform:translateX(-50%) scaleX(.72);opacity:.55}
-  72%{left:calc(50% + 12px);transform:translateX(-50%) scaleX(1);opacity:.95}
-  81%{left:calc(50% - 2px);transform:translateX(-50%) scaleX(.72);opacity:.55}
-  90%{left:calc(50% - 16px);transform:translateX(-50%) scaleX(1);opacity:.95}
-  97%{left:calc(50% - 30px);transform:translateX(-50%) scaleX(.72);opacity:.55}
-  100%{left:calc(50% - 40px);transform:translateX(-50%) scaleX(1);opacity:.95}}
-[data-state="hop"] #ground-shadow{animation:hop-shadow-travel 3.4s ease-in-out infinite}
+  0%{left:calc(50% - 38px);transform:translateX(-50%) scaleX(1);opacity:.95}
+  14%{left:calc(50% - 21px);transform:translateX(-50%) scaleX(.7);opacity:.52}
+  28%{left:calc(50% - 4px);transform:translateX(-50%) scaleX(1);opacity:.95}
+  42%{left:calc(50% + 13px);transform:translateX(-50%) scaleX(.7);opacity:.52}
+  56%{left:calc(50% + 30px);transform:translateX(-50%) scaleX(1);opacity:.95}
+  63%{left:calc(50% + 38px);transform:translateX(-50%) scaleX(.9);opacity:.8}
+  77%{left:calc(50% + 21px);transform:translateX(-50%) scaleX(.7);opacity:.52}
+  90%{left:calc(50% + 4px);transform:translateX(-50%) scaleX(1);opacity:.95}
+  100%{left:calc(50% - 38px);transform:translateX(-50%) scaleX(1);opacity:.95}}
+[data-state="hop"] #ground-shadow{left:50%;animation:hop-shadow-travel 3.6s ease-in-out infinite}
