@@ -6,12 +6,12 @@
 <title>吉伊桌宠</title>
 <link rel="stylesheet" href="styles.css" />
 <link rel="preload" as="image" href="assets/pose-idle.png" />
-<link rel="preload" as="image" href="assets/pose-typing.png" />
+<link rel="preload" as="image" href="assets/pose-typing-a.png" />
+<link rel="preload" as="image" href="assets/pose-typing-b.png" />
 <link rel="preload" as="image" href="assets/pose-sleep.png" />
 <link rel="preload" as="image" href="assets/pose-hop.png" />
 <link rel="preload" as="image" href="assets/pose-sing.png" />
 <link rel="preload" as="image" href="assets/pose-think.png" />
-<link rel="preload" as="image" href="assets/pose-celebrate.png" />
 <link rel="preload" as="image" href="assets/pose-sad.png" />
 </head>
 <body>
@@ -21,20 +21,11 @@
 
   <!-- 宠物舞台 -->
   <div id="stage" title="点一点吉伊 · 按住可以拖动">
-    <div id="particles"></div>
     <div id="ground-shadow"></div>
-    <div id="nest"><span class="nest-dot d1"></span><span class="nest-dot d2"></span></div>
     <div id="pet-wrap">
       <img id="pet-img" src="assets/pose-idle.png" alt="吉伊" draggable="false" />
-      <div id="tear"></div>
     </div>
-    <div id="keyboard" aria-hidden="true">
-      <div class="kb-row"><i></i><i></i><i></i><i></i><i></i><i></i></div>
-      <div class="kb-row"><i></i><i></i><i></i><i></i><i></i></div>
-      <div class="kb-row"><i class="kb-space"></i></div>
-      <span class="kb-light"></span>
-    </div>
-    <div id="think-mark">?</div>
+    <div id="think-marks" aria-hidden="true"><span class="q q1">?</span><span class="q q2">?</span><span class="q q3">?</span><span class="q q4">?</span></div>
     <div id="zzz"><span class="z z1">z</span><span class="z z2">z</span><span class="z z3">Z</span></div>
     <div id="notes"><span class="note n1">&#9834;</span><span class="note n2">&#9835;</span><span class="note n3">&#9834;</span></div>
     <div id="pomo-badge" hidden></div>
@@ -42,19 +33,12 @@
 
   <!-- 小菜单 -->
   <section id="menu" class="panel" hidden>
-    <div class="menu-deco" aria-hidden="true">
-      <svg class="deco deco-star" viewBox="0 0 40 40"><path d="M20 3l4.6 11.2L36.5 16l-9 7.8 2.8 11.7L20 29l-10.3 6.5L12.5 23.8l-9-7.8 11.9-1.8z"/></svg>
-      <svg class="deco deco-heart" viewBox="0 0 40 40"><path d="M20 34S5 24.5 5 14.8C5 8.9 9.3 5 14.2 5c3 0 5 1.6 5.8 3.4C20.8 6.6 22.8 5 25.8 5 30.7 5 35 8.9 35 14.8 35 24.5 20 34 20 34z"/></svg>
-      <svg class="deco deco-cloud" viewBox="0 0 64 40"><path d="M18 34a10 10 0 0 1-1.5-19.9A15 15 0 0 1 45.6 9 12 12 0 0 1 56 20.5 9.5 9.5 0 0 1 49 34z"/></svg>
-      <span class="deco deco-bow"><i></i><b></b><i></i></span>
-      <span class="deco deco-spark s1"></span><span class="deco deco-spark s2"></span><span class="deco deco-spark s3"></span>
-    </div>
     <header class="panel-head">
       <div class="panel-title">
         <span class="panel-name">吉伊</span>
         <span class="panel-sub" id="menu-status">陪妈咪中…</span>
       </div>
-      <span class="face-badge"><img class="mini-face" src="assets/chiikawa-face.png" alt="吉伊" draggable="false" /><i class="face-dot" aria-hidden="true"></i><span class="face-bow" aria-hidden="true"><i></i><b></b><i></i></span><span class="face-spark" aria-hidden="true"></span></span>
+      <span class="face-badge"><img class="mini-face" src="assets/chiikawa-face.png" alt="吉伊" draggable="false" /><i class="face-dot" aria-hidden="true"></i></span>
       <button class="icon-btn close-btn" data-close aria-label="关闭">
         <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
       </button>
@@ -85,9 +69,8 @@
         <button class="chip" data-act="sing">唱歌</button>
         <button class="chip" data-act="hop">蹦蹦跳</button>
         <button class="chip" data-act="typing">敲键盘</button>
-        <button class="chip" data-act="sleep">趴小窝</button>
+        <button class="chip" data-act="sleep">盖毯子睡</button>
         <button class="chip" data-act="think">思考</button>
-        <button class="chip" data-act="celebrate">庆祝</button>
       </div>
     </div>
 
@@ -95,28 +78,22 @@
       <div class="section-label">快捷打开</div>
       <div class="chip-row" id="quick-links"></div>
     </div>
-    <div class="menu-foot" aria-hidden="true">
-      <span class="foot-line"></span>
-      <svg class="paw p1" viewBox="0 0 40 36"><ellipse cx="20" cy="24" rx="9" ry="7.5"/><ellipse cx="7" cy="15" rx="4" ry="5.4" transform="rotate(-18 7 15)"/><ellipse cx="14.5" cy="8.5" rx="4.2" ry="5.8" transform="rotate(-6 14.5 8.5)"/><ellipse cx="24" cy="8" rx="4.2" ry="5.8" transform="rotate(7 24 8)"/><ellipse cx="32.5" cy="14.5" rx="4" ry="5.4" transform="rotate(18 32.5 14.5)"/></svg>
-      <svg class="paw p2" viewBox="0 0 40 36"><ellipse cx="20" cy="24" rx="9" ry="7.5"/><ellipse cx="7" cy="15" rx="4" ry="5.4" transform="rotate(-18 7 15)"/><ellipse cx="14.5" cy="8.5" rx="4.2" ry="5.8" transform="rotate(-6 14.5 8.5)"/><ellipse cx="24" cy="8" rx="4.2" ry="5.8" transform="rotate(7 24 8)"/><ellipse cx="32.5" cy="14.5" rx="4" ry="5.4" transform="rotate(18 32.5 14.5)"/></svg>
-      <svg class="paw p3" viewBox="0 0 40 36"><ellipse cx="20" cy="24" rx="9" ry="7.5"/><ellipse cx="7" cy="15" rx="4" ry="5.4" transform="rotate(-18 7 15)"/><ellipse cx="14.5" cy="8.5" rx="4.2" ry="5.8" transform="rotate(-6 14.5 8.5)"/><ellipse cx="24" cy="8" rx="4.2" ry="5.8" transform="rotate(7 24 8)"/><ellipse cx="32.5" cy="14.5" rx="4" ry="5.4" transform="rotate(18 32.5 14.5)"/></svg>
-      <span class="foot-line"></span>
-    </div>
   </section>
 
-  <!-- 备忘录 -->
+  <!-- 备忘录（日记本） -->
   <section id="memo" class="panel" hidden>
     <header class="panel-head">
-      <div class="panel-title"><span class="panel-name">备忘录</span><span class="panel-sub">吉伊帮妈咪记着…</span></div>
+      <div class="panel-title"><span class="panel-name">备忘录</span><span class="panel-sub">吉伊的日记本…</span></div>
       <img class="mini-face small" src="assets/chiikawa-face.png" alt="" draggable="false" />
-      <button class="icon-btn" data-back aria-label="返回"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button class="icon-btn" data-back aria-label="返回"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     </header>
-    <div class="memo-add">
-      <input id="memo-input" type="text" placeholder="写点什么…" maxlength="120" />
-      <button id="memo-add-btn" class="primary-btn">记下</button>
+    <div class="diary-page">
+      <div class="diary-date" id="diary-today"></div>
+      <textarea id="memo-input" rows="3" placeholder="今天想记点什么…" maxlength="500"></textarea>
+      <div class="diary-actions"><span class="diary-hint">写下会自动记时间</span><button id="memo-add-btn" class="primary-btn">记下</button></div>
     </div>
     <ul id="memo-list"></ul>
-    <p class="panel-note" id="memo-empty">还空空的…妈咪写第一条吧</p>
+    <p class="panel-note" id="memo-empty">还空空的…妈咪写第一页吧</p>
   </section>
 
   <!-- 番茄钟 -->
@@ -169,7 +146,7 @@
       <button class="switch" id="set-top" role="switch" aria-checked="true"><span></span></button>
     </div>
     <div class="setting">
-      <label>快捷链接</label>
+      <label>快捷应用路径</label>
       <div id="link-editor"></div>
     </div>
     <p class="panel-note">开机自启：系统设置 → 通用 → 登录项，把「吉伊桌宠」加进去就可以啦。</p>
