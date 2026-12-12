@@ -1,16 +1,16 @@
-/* 吉伊桌宠 v2：图片本体（用户原图裁切去背景）+ transform 动画
-   菜单纯白 + 浅灰 + 嫩粉可爱风，无液态玻璃 */
+/* 吉伊桌宠 v3：动作帧姿势图（精灵图裁切去背景，统一画布底部对齐）+ transform 动画
+   菜单整体纯白为主 + 浅灰细边 + 嫩粉点缀，高级可爱风，无液态玻璃、无鼠标穿透 */
 :root{
   --pet-scale:1;
   --pet-opacity:1;
-  --ink:#4a4038;
-  --ink-soft:#97887a;
+  --ink:#3f3a36;
+  --ink-soft:#a39a92;
   --pink:#f2a7bb;
   --pink-soft:#fdeef2;
   --pink-deep:#e58ea0;
-  --grey-line:#efe9e0;
-  --grey-bg:#faf8f5;
-  --shadow:0 18px 44px rgba(90,72,58,.20),0 4px 14px rgba(90,72,58,.12);
+  --grey-line:#eeeeee;
+  --grey-bg:#fafafa;
+  --shadow:0 22px 50px rgba(70,60,55,.18),0 6px 18px rgba(70,60,55,.10),0 1px 4px rgba(70,60,55,.06);
 }
 *{box-sizing:border-box;-webkit-user-select:none;user-select:none}
 html,body{margin:0;height:100%;background:transparent;overflow:hidden;
@@ -100,16 +100,14 @@ html,body{margin:0;height:100%;background:transparent;overflow:hidden;
   50%{transform:translateX(-50%) rotate(2.4deg) translateY(-3px)}}
 [data-state="idle"] #pet-wrap{animation:sway 3.2s ease-in-out infinite}
 
-[data-state="typing"] #keyboard{opacity:1;transform:translateX(-50%) translateY(0)}
+/* 敲键盘姿势图自带键盘，不再显示 CSS 小键盘，只做节奏晃动 */
 @keyframes type-bob{0%,100%{transform:translateX(-50%) translateY(0) rotate(-1.1deg) scale(1,.985)}
   50%{transform:translateX(-50%) translateY(4px) rotate(1.1deg) scale(1.01,.97)}}
 [data-state="typing"] #pet-wrap{animation:type-bob .38s ease-in-out infinite}
-@keyframes kb-tap{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(1.5px)}}
-[data-state="typing"] #keyboard{animation:kb-tap .19s ease-in-out infinite}
 
-[data-state="sleep"] #nest{opacity:1;transform:translateX(-50%) scale(1)}
-@keyframes breathe{0%,100%{transform:translateX(-50%) translateY(20px) scale(1.07,.84) rotate(-3deg)}
-  50%{transform:translateX(-50%) translateY(24px) scale(1.09,.815) rotate(-3deg)}}
+/* 睡觉姿势图自带粉色小窝，不再显示 CSS 小窝，只做呼吸 */
+@keyframes breathe{0%,100%{transform:translateX(-50%) translateY(0) scale(1,1)}
+  50%{transform:translateX(-50%) translateY(2px) scale(1.015,.985)}}
 [data-state="sleep"] #pet-wrap{animation:breathe 3.6s ease-in-out infinite}
 [data-state="sleep"] #zzz{opacity:1}
 [data-state="sleep"] #ground-shadow{opacity:.55}
@@ -148,7 +146,7 @@ html,body{margin:0;height:100%;background:transparent;overflow:hidden;
   60%{transform:translateX(calc(-50% - 3px)) rotate(-1.8deg) scale(1,.97)}
   80%{transform:translateX(calc(-50% + 3px)) rotate(1.8deg) scale(1,.97)}}
 [data-state="sad"] #pet-wrap{animation:sad-shake .55s ease-in-out 3,sway 3.4s ease-in-out 1.7s infinite}
-[data-state="sad"] #tear{opacity:1;animation:tear-drop 1.4s ease-in infinite}
+/* 委屈姿势图自带眼泪，不再叠 CSS 眼泪 */
 @keyframes tear-drop{0%{transform:translateY(0);opacity:0}25%{opacity:1}100%{transform:translateY(24px);opacity:0}}
 
 /* 被戳弹跳（叠加在图片上，不与状态动画冲突） */
@@ -170,20 +168,27 @@ html,body{margin:0;height:100%;background:transparent;overflow:hidden;
 /* ---------- 面板：纯白 + 浅灰 + 嫩粉可爱风 ---------- */
 .panel{position:absolute;left:50%;bottom:238px;transform:translateX(-50%);
   width:300px;max-height:calc(100% - 252px);overflow-y:auto;overflow-x:hidden;
-  background:linear-gradient(180deg,#ffffff 0%,#fffdfb 55%,#fdf7f4 100%);
-  border:1.5px solid #f1e6dc;border-radius:24px;box-shadow:0 24px 54px rgba(96,72,60,.24),0 6px 18px rgba(96,72,60,.14),inset 0 1px 0 #fff,inset 0 -1px 0 rgba(241,230,220,.7);
+  background:#ffffff;
+  border:1px solid #ececec;border-radius:26px;box-shadow:var(--shadow),inset 0 1px 0 #fff;
   padding:15px 16px 16px;z-index:10;scrollbar-width:none;
   animation:panel-in .3s cubic-bezier(.34,1.4,.64,1)}
 .panel::-webkit-scrollbar{display:none}
 @keyframes panel-in{from{opacity:0;transform:translate(-50%,14px) scale(.96)}to{opacity:1;transform:translate(-50%,0) scale(1)}}
 .panel::before{content:"";position:absolute;inset:0 0 auto 0;height:64px;border-radius:26px 26px 0 0;
-  background:linear-gradient(180deg,var(--pink-soft),rgba(253,238,242,0));pointer-events:none}
+  background:linear-gradient(180deg,rgba(253,238,242,.85),rgba(253,238,242,0));pointer-events:none}
 .panel-head{position:relative;display:flex;align-items:flex-start;gap:10px;margin-bottom:12px}
 .panel-title{display:flex;flex-direction:column;gap:1px;flex:1}
 .panel-name{font-size:17px;font-weight:800;letter-spacing:.06em}
 .panel-sub{font-size:12px;color:var(--ink-soft)}
-.mini-face{width:44px;height:44px;flex:none;object-fit:cover;object-position:50% 18%;border-radius:50%;background:linear-gradient(180deg,#fff,#fdf1f4);border:1.5px solid #f4d9e0;box-shadow:0 4px 10px rgba(229,142,160,.28),inset 0 1px 0 #fff;
+.face-badge{position:relative;flex:none;width:54px;height:54px}
+.face-badge .mini-face{width:54px;height:54px}
+.face-dot{position:absolute;right:1px;bottom:2px;width:11px;height:11px;border-radius:50%;
+  background:#9fd8a8;border:2.5px solid #fff;box-shadow:0 2px 6px rgba(90,160,105,.45)}
+.mini-face{display:block;width:44px;height:44px;flex:none;object-fit:cover;object-position:50% 42%;
+  border-radius:50%;background:#fff;border:2px solid #f6dbe2;
+  box-shadow:0 0 0 3px #fff,0 6px 16px rgba(229,142,160,.30);
   animation:mini-bob 2.6s ease-in-out infinite}
+.mini-face.small{width:36px;height:36px;border-width:1.5px;box-shadow:0 0 0 2px #fff,0 4px 10px rgba(229,142,160,.25)}
 @keyframes mini-bob{0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-3px) rotate(2deg)}}
 .icon-btn{flex:none;width:30px;height:30px;border-radius:50%;border:1.5px solid var(--grey-line);
   background:#fff;color:var(--ink-soft);display:grid;place-items:center;cursor:pointer;
@@ -193,12 +198,12 @@ html,body{margin:0;height:100%;background:transparent;overflow:hidden;
 
 .menu-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
 .menu-item{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;
-  background:#fff;border:1.5px solid var(--grey-line);border-radius:17px;padding:11px 12px;
-  cursor:pointer;color:var(--ink);box-shadow:0 3px 10px rgba(90,72,58,.06);
+  background:#fff;border:1px solid var(--grey-line);border-radius:18px;padding:11px 12px;
+  cursor:pointer;color:var(--ink);box-shadow:0 2px 8px rgba(70,60,55,.05),inset 0 1px 0 #fff;
   transition:transform .15s,border-color .15s,background .15s;font-family:inherit}
-.menu-item:hover{transform:translateY(-2px);border-color:#f4ccd7;background:#fffafc}
+.menu-item:hover{transform:translateY(-2px);border-color:#f4ccd7;background:#fff;box-shadow:0 8px 20px rgba(229,142,160,.16)}
 .menu-item:active{transform:scale(.97)}
-.menu-item svg{width:21px;height:21px;color:var(--pink-deep);background:linear-gradient(180deg,#fff5f7,var(--pink-soft));border:1px solid #f6dbe2;border-radius:11px;padding:6px;box-shadow:inset 0 1px 0 #fff,0 2px 6px rgba(229,142,160,.16)}
+.menu-item svg{width:21px;height:21px;color:var(--pink-deep);background:linear-gradient(180deg,#fff5f7,var(--pink-soft));border:1px solid #f6dbe2;border-radius:12px;padding:6px;box-shadow:inset 0 1px 0 #fff,0 2px 6px rgba(229,142,160,.16)}
 .menu-item span{font-size:14.5px;font-weight:700;letter-spacing:.04em}
 .menu-item small{font-size:11px;color:var(--ink-soft)}
 .menu-item.on{border-color:var(--pink);background:var(--pink-soft)}
@@ -208,10 +213,10 @@ html,body{margin:0;height:100%;background:transparent;overflow:hidden;
 .section-label{display:flex;align-items:center;gap:8px;font-size:11.5px;font-weight:700;
   letter-spacing:.22em;color:var(--ink-soft);margin-bottom:8px}
 .section-label::after{content:"";flex:1;height:1.5px;border-radius:2px;
-  background:linear-gradient(90deg,#f0e2d6,transparent)}
+  background:linear-gradient(90deg,#f3d9e0,transparent)}
 .chip-row{display:flex;flex-wrap:wrap;gap:7px}
 .chip-row.center{justify-content:center}
-.chip{border:1.5px solid var(--grey-line);background:var(--grey-bg);color:var(--ink);
+.chip{border:1px solid var(--grey-line);background:#fff;color:var(--ink);
   border-radius:999px;padding:6px 14px;font-size:13px;cursor:pointer;font-family:inherit;
   transition:all .15s;box-shadow:0 2px 6px rgba(90,72,58,.05)}
 .chip:hover{border-color:var(--pink);background:var(--pink-soft);color:var(--pink-deep);transform:translateY(-1px)}
@@ -262,11 +267,11 @@ li.done .memo-check{background:var(--pink);border-color:var(--pink)}
 .setting.row{display:flex;align-items:center;justify-content:space-between}
 .setting.row label{margin:0;flex-direction:column;align-items:flex-start}
 input[type="range"]{-webkit-appearance:none;appearance:none;width:100%;height:7px;border-radius:99px;
-  background:linear-gradient(90deg,var(--pink-soft),#f3e3d8);outline:none;cursor:pointer}
+  background:linear-gradient(90deg,var(--pink-soft),#f1f1f1);outline:none;cursor:pointer}
 input[type="range"]::-webkit-slider-thumb{-webkit-appearance:none;width:21px;height:21px;border-radius:50%;
   background:#fff;border:2.5px solid var(--pink);box-shadow:0 3px 9px rgba(229,142,160,.45);cursor:pointer}
 .switch{flex:none;width:50px;height:28px;border-radius:999px;border:1.5px solid var(--grey-line);
-  background:#f0ebe3;cursor:pointer;position:relative;transition:background .2s;padding:0}
+  background:#f0f0f0;cursor:pointer;position:relative;transition:background .2s;padding:0}
 .switch span{position:absolute;top:2px;left:2px;width:21px;height:21px;border-radius:50%;
   background:#fff;box-shadow:0 2px 6px rgba(90,72,58,.25);transition:left .2s cubic-bezier(.34,1.4,.64,1)}
 .switch[aria-checked="true"]{background:var(--pink);border-color:var(--pink)}

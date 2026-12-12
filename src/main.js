@@ -30,7 +30,7 @@ const DEFAULT_LINKS = [
   { name: "记账", url: "http://127.0.0.1:8001/" }
 ];
 const settings = Object.assign(
-  { size: 1, opacity: 1, speech: 1, alwaysTop: true, clickThrough: false, water: false, links: DEFAULT_LINKS },
+  { size: 1, opacity: 1, speech: 1, alwaysTop: true, water: false, links: DEFAULT_LINKS },
   store.get("settings", {})
 );
 function saveSettings() { store.set("settings", settings); }
@@ -153,10 +153,27 @@ const STATUS_TEXT = {
   celebrate: "庆祝中…！", sad: "有点委屈…"
 };
 
+/* 动作帧姿势图：按状态切换（统一画布、底部对齐） */
+const POSES = {
+  idle: "assets/pose-idle.png", typing: "assets/pose-typing.png",
+  sleep: "assets/pose-sleep.png", hop: "assets/pose-hop.png",
+  sing: "assets/pose-sing.png", think: "assets/pose-think.png",
+  celebrate: "assets/pose-celebrate.png", sad: "assets/pose-sad.png"
+};
+Object.values(POSES).forEach((src) => { const i = new Image(); i.src = src; });
+const petImg = $("#pet-img");
+let pokePoseTimer = null;
+function showPose(name) {
+  const src = POSES[name] || POSES.idle;
+  if (!petImg.src.endsWith(src)) petImg.src = src;
+}
+
 function setState(next, opts) {
   opts = opts || {};
   state = next;
   app.dataset.state = next;
+  clearTimeout(pokePoseTimer);
+  showPose(next);
   $("#menu-status").textContent = STATUS_TEXT[next] || "陪妈咪中…";
   if (opts.say !== false) sayKind(next === "celebrate" ? "celebrate" : next);
   clearTimeout(stateTimer);
@@ -296,6 +313,9 @@ window.addEventListener("mouseup", () => {
   } else {
     sayKind("poke");
   }
+  showPose("celebrate");
+  clearTimeout(pokePoseTimer);
+  pokePoseTimer = setTimeout(() => showPose(state), 950);
   togglePanel("menu");
 });
 
@@ -514,7 +534,6 @@ function applySettings() {
   $("#set-speech").value = settings.speech;
   $("#speech-val").textContent = ["少说话", "刚刚好", "话很多"][settings.speech];
   $("#set-top").setAttribute("aria-checked", String(settings.alwaysTop));
-  $("#set-through").setAttribute("aria-checked", String(settings.clickThrough));
 }
 $("#set-size").addEventListener("input", (e) => {
   settings.size = Number(e.target.value);
@@ -534,18 +553,6 @@ $("#set-top").addEventListener("click", () => {
   saveSettings(); applySettings();
   if (invoke) invoke("set_always_on_top", { on: settings.alwaysTop }).catch(() => {});
   else say("那个…预览里改不了置顶哦");
-});
-$("#set-through").addEventListener("click", () => {
-  settings.clickThrough = !settings.clickThrough;
-  saveSettings(); applySettings();
-  if (invoke) {
-    invoke("set_click_through", { on: settings.clickThrough }).catch(() => {});
-    if (settings.clickThrough) say("那个…吉伊变透明啦，从菜单栏图标叫我哦", 5000);
-  } else {
-    say("那个…预览里穿透不了哦");
-    settings.clickThrough = false;
-    saveSettings(); applySettings();
-  }
 });
 function renderLinkEditor() {
   const box = $("#link-editor");
@@ -585,12 +592,8 @@ async function initTauri() {
   try {
     // 全局按键（Rust rdev 线程 emit；需要 macOS 辅助功能权限）
     await TAURI.event.listen("global-key", () => onKeyActivity());
-    // 菜单栏图标恢复穿透/显示时通知前端同步开关
-    await TAURI.event.listen("click-through-off", () => {
-      settings.clickThrough = false;
-      saveSettings(); applySettings();
-      say("啊…！吉伊回来啦");
-    });
+    // 菜单栏图标叫回吉伊时打个招呼（无鼠标穿透功能）
+    await TAURI.event.listen("click-through-off", () => { say("啊…！吉伊回来啦"); });
     // 记住位置
     const win = TAURI.window.getCurrentWindow();
     const saved = store.get("position", null);
@@ -608,7 +611,7 @@ async function initTauri() {
     });
     if (invoke) {
       invoke("set_always_on_top", { on: settings.alwaysTop }).catch(() => {});
-      if (settings.clickThrough) invoke("set_click_through", { on: true }).catch(() => {});
+      delete settings.clickThrough; invoke("set_click_through", { on: false }).catch(() => {});
     }
   } catch (e) { /* 浏览器预览或权限未开时静默降级 */ }
 }

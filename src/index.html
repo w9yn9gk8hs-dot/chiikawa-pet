@@ -5,6 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>吉伊桌宠</title>
 <link rel="stylesheet" href="styles.css" />
+<link rel="preload" as="image" href="assets/pose-idle.png" />
+<link rel="preload" as="image" href="assets/pose-typing.png" />
+<link rel="preload" as="image" href="assets/pose-sleep.png" />
+<link rel="preload" as="image" href="assets/pose-hop.png" />
+<link rel="preload" as="image" href="assets/pose-sing.png" />
+<link rel="preload" as="image" href="assets/pose-think.png" />
+<link rel="preload" as="image" href="assets/pose-celebrate.png" />
+<link rel="preload" as="image" href="assets/pose-sad.png" />
 </head>
 <body>
 <div id="app" data-state="idle">
@@ -17,7 +25,7 @@
     <div id="ground-shadow"></div>
     <div id="nest"><span class="nest-dot d1"></span><span class="nest-dot d2"></span></div>
     <div id="pet-wrap">
-      <img id="pet-img" src="assets/chiikawa.png" alt="吉伊" draggable="false" />
+      <img id="pet-img" src="assets/pose-idle.png" alt="吉伊" draggable="false" />
       <div id="tear"></div>
     </div>
     <div id="keyboard" aria-hidden="true">
@@ -33,13 +41,13 @@
   </div>
 
   <!-- 小菜单 -->
-  <section id="menu" class="panel glass" hidden>
+  <section id="menu" class="panel" hidden>
     <header class="panel-head">
       <div class="panel-title">
         <span class="panel-name">吉伊</span>
         <span class="panel-sub" id="menu-status">陪妈咪中…</span>
       </div>
-      <img class="mini-face" src="assets/chiikawa-face.png" alt="" draggable="false" />
+      <span class="face-badge"><img class="mini-face" src="assets/chiikawa-face.png" alt="吉伊" draggable="false" /><i class="face-dot" aria-hidden="true"></i></span>
       <button class="icon-btn close-btn" data-close aria-label="关闭">
         <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
       </button>
@@ -83,9 +91,10 @@
   </section>
 
   <!-- 备忘录 -->
-  <section id="memo" class="panel glass" hidden>
+  <section id="memo" class="panel" hidden>
     <header class="panel-head">
       <div class="panel-title"><span class="panel-name">备忘录</span><span class="panel-sub">吉伊帮妈咪记着…</span></div>
+      <img class="mini-face small" src="assets/chiikawa-face.png" alt="" draggable="false" />
       <button class="icon-btn" data-back aria-label="返回"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     </header>
     <div class="memo-add">
@@ -97,9 +106,10 @@
   </section>
 
   <!-- 番茄钟 -->
-  <section id="pomo" class="panel glass" hidden>
+  <section id="pomo" class="panel" hidden>
     <header class="panel-head">
       <div class="panel-title"><span class="panel-name">番茄钟</span><span class="panel-sub">吉伊陪妈咪专注…</span></div>
+      <img class="mini-face small" src="assets/chiikawa-face.png" alt="" draggable="false" />
       <button class="icon-btn" data-back aria-label="返回"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     </header>
     <div class="pomo-ring">
@@ -122,9 +132,10 @@
   </section>
 
   <!-- 设置 -->
-  <section id="settings" class="panel glass" hidden>
+  <section id="settings" class="panel" hidden>
     <header class="panel-head">
       <div class="panel-title"><span class="panel-name">设置</span><span class="panel-sub">把吉伊调成妈咪喜欢的样子</span></div>
+      <img class="mini-face small" src="assets/chiikawa-face.png" alt="" draggable="false" />
       <button class="icon-btn" data-back aria-label="返回"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     </header>
     <div class="setting">
@@ -142,10 +153,6 @@
     <div class="setting row">
       <label>始终置顶</label>
       <button class="switch" id="set-top" role="switch" aria-checked="true"><span></span></button>
-    </div>
-    <div class="setting row">
-      <label>鼠标穿透 <small>开启后点不到吉伊，从菜单栏图标恢复</small></label>
-      <button class="switch" id="set-through" role="switch" aria-checked="false"><span></span></button>
     </div>
     <div class="setting">
       <label>快捷链接</label>
