@@ -325,6 +325,8 @@ setInterval(() => {
 let downAt = null;
 let dropFallback = null;
 function endDrag() {
+  windowDragActive = false;
+  if (pendingCollapse) syncWindowSize(false); // 拖完再缩窗，不打断原生拖拽
   if (!stage.classList.contains("dragging")) return;
   stage.classList.remove("dragging");
   stage.classList.remove("dropped");
@@ -341,6 +343,7 @@ window.addEventListener("mousemove", (e) => {
   if (!downAt.dragged && Math.hypot(e.screenX - downAt.x, e.screenY - downAt.y) > 5) {
     downAt.dragged = true;
     pokeActivity();
+    windowDragActive = true; // 先标记拖拽，关面板的缩窗延迟到松手
     showPanel(null);
     stage.classList.add("dragging");
     say("呜哇…飞起来了…", 1600);
@@ -379,15 +382,44 @@ window.addEventListener("mouseup", () => {
   togglePanel("menu");
 });
 
-/* ---------------- 面板管理 ---------------- */
+/* ---------------- 面板管理 + 动态窗口尺寸 ----------------
+   面板没打开时窗口只包住吉伊（透明区域不挡下面 app 的点击，如调声音），
+   点开菜单先把窗口扩到面板大小再显示面板；关闭先隐藏面板再缩回。 */
 const panels = ["menu", "memo", "pomo", "feed", "settings"];
+let panelName = null;
+let winLogical = { w: 264, h: 274 }; // 当前窗口逻辑尺寸（算位置锚点用）
+let winSyncKey = "";
+let windowDragActive = false;
+let pendingCollapse = false;
+function collapsedSize() {
+  const s = settings.size;
+  return { w: Math.round(Math.max(264, 150 * s + 100)), h: Math.round(Math.max(264, 150 * s + 124)) };
+}
+function syncWindowSize(expanded) {
+  if (!invoke) return Promise.resolve();
+  const key = expanded ? "open" : "closed:" + settings.size;
+  if (key === winSyncKey) return Promise.resolve();
+  if (!expanded && windowDragActive) { pendingCollapse = true; return Promise.resolve(); }
+  pendingCollapse = false;
+  winSyncKey = key;
+  winLogical = expanded ? { w: 400, h: 720 } : collapsedSize();
+  return invoke("set_panel_expanded", { expanded, scale: settings.size })
+    .catch(() => { winSyncKey = ""; });
+}
 function showPanel(name) {
-  panels.forEach((p) => { $("#" + p).hidden = p !== name; });
+  const wasOpen = !!panelName;
+  panelName = name;
   if (name) bubble.classList.remove("show");
+  if (name && !wasOpen && invoke) {
+    panels.forEach((p) => { $("#" + p).hidden = true; });
+    syncWindowSize(true).then(() => { if (panelName === name) $("#" + name).hidden = false; });
+    return;
+  }
+  panels.forEach((p) => { $("#" + p).hidden = p !== name; });
+  if (!name) syncWindowSize(false);
 }
 function togglePanel(name) {
-  const el = $("#" + name);
-  showPanel(el.hidden ? name : null);
+  showPanel(panelName === name ? null : name);
 }
 document.querySelectorAll("[data-close]").forEach((b) =>
   b.addEventListener("click", () => showPanel(null)));
@@ -1342,16 +1374,30 @@ async function initTauri() {
     await TAURI.event.listen("global-key", () => onKeyActivity());
     // 菜单栏图标叫回吉伊时打个招呼（无鼠标穿透功能）
     await TAURI.event.listen("click-through-off", () => { say("啊…！吉伊回来啦"); });
-    // 记住位置
+    // 启动先缩到只包住吉伊（面板没打开时不挡下面 app 的点击）
+    await syncWindowSize(false);
+    // 记住位置：存窗口底部中心锚点（吉伊所在处），扩/缩窗时吉伊不跳。
+    // 旧版存的是 400×720 窗口左上角，换算成锚点迁移。
     const win = TAURI.window.getCurrentWindow();
-    const saved = store.get("position", null);
-    if (saved && typeof saved.x === "number") {
-      await win.setPosition(new TAURI.window.PhysicalPosition(saved.x, saved.y)).catch(() => {});
+    const dpr = window.devicePixelRatio || 1;
+    let anchor = store.get("anchor", null);
+    if (!anchor || typeof anchor.cx !== "number") {
+      const old = store.get("position", null);
+      if (old && typeof old.x === "number") anchor = { cx: old.x + 200 * dpr, bottom: old.y + 720 * dpr };
+    }
+    if (anchor) {
+      await win.setPosition(new TAURI.window.PhysicalPosition(
+        Math.round(anchor.cx - winLogical.w * dpr / 2),
+        Math.round(anchor.bottom - winLogical.h * dpr)
+      )).catch(() => {});
     }
     let moveDebounce = null;
     await win.onMoved(({ payload }) => {
       clearTimeout(moveDebounce);
-      moveDebounce = setTimeout(() => store.set("position", { x: payload.x, y: payload.y }), 300);
+      moveDebounce = setTimeout(() => store.set("anchor", {
+        cx: payload.x + winLogical.w * dpr / 2,
+        bottom: payload.y + winLogical.h * dpr
+      }), 300);
       if (stage.classList.contains("dragging")) {
         clearTimeout(dropFallback);
         dropFallback = setTimeout(endDrag, 450);
