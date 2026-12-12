@@ -39,38 +39,61 @@ fn open_app(path: String) -> Result<(), String> {
     if trimmed.is_empty() {
         return Err("路径为空".into());
     }
+    let home = std::env::var("HOME").unwrap_or_default();
     let expanded = if let Some(rest) = trimmed.strip_prefix("~/") {
-        let home = std::env::var("HOME").map_err(|_| "找不到 HOME".to_string())?;
         format!("{home}/{rest}")
     } else {
         trimmed.to_string()
     };
-    if !std::path::Path::new(&expanded).exists() {
-        return Err(format!("路径不存在: {expanded}"));
+    // 依次尝试：填的路径本身、/Applications 与 ~/Applications 里的同名 .app、
+    // 文件夹里唯一/同名的 .app（酒馆/VEIL 这类本地应用）
+    let mut candidates: Vec<String> = vec![expanded.clone()];
+    let base = std::path::Path::new(&expanded)
+        .file_name()
+        .map(|n| n.to_string_lossy().to_string())
+        .unwrap_or_default();
+    if !base.is_empty() {
+        let app_name = if base.ends_with(".app") { base.clone() } else { format!("{base}.app") };
+        candidates.push(format!("/Applications/{app_name}"));
+        candidates.push(format!("{home}/Applications/{app_name}"));
+        candidates.push(format!("{expanded}/{app_name}"));
     }
+    if std::path::Path::new(&expanded).is_dir() {
+        if let Ok(entries) = std::fs::read_dir(&expanded) {
+            for e in entries.flatten() {
+                let name = e.file_name().to_string_lossy().to_string();
+                if name.ends_with(".app") {
+                    candidates.push(e.path().to_string_lossy().to_string());
+                }
+            }
+        }
+    }
+    let target = candidates
+        .into_iter()
+        .find(|c| std::path::Path::new(c).exists())
+        .ok_or_else(|| format!("找不到应用: {expanded}"))?;
     #[cfg(target_os = "macos")]
     let mut cmd = {
         let mut c = std::process::Command::new("open");
-        c.arg(&expanded);
+        c.arg(&target);
         c
     };
     #[cfg(target_os = "windows")]
     let mut cmd = {
         let mut c = std::process::Command::new("cmd");
-        c.args(["/C", "start", "", &expanded]);
+        c.args(["/C", "start", "", &target]);
         c
     };
     #[cfg(all(not(target_os = "macos"), not(target_os = "windows")))]
     let mut cmd = {
         let mut c = std::process::Command::new("xdg-open");
-        c.arg(&expanded);
+        c.arg(&target);
         c
     };
     let mut child = cmd.spawn().map_err(|e| e.to_string())?;
-    // open 失败时（比如路径不对）会很快以非零码退出，短暂等一下把错误报给前端
     std::thread::sleep(std::time::Duration::from_millis(350));
     match child.try_wait() {
-        Ok(Some(status)) if !status.success() => Err("打开失败，请检查路径".into()),
+        Ok(Some(status)) if !status.success() => Err("打开失败，请检查应用路径".into()),
         _ => Ok(()),
     }
 }
