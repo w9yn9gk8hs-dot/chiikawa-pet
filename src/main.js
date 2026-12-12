@@ -23,20 +23,23 @@ const store = {
   }
 };
 
+/* apps = 按 app 名打开的兜底顺序（Rust 依次试 /Applications、~/Applications，
+   都找不到再 open -a <app名>，由 macOS 自己找已注册的应用） */
 const DEFAULT_LINKS = [
-  { name: "酒馆", path: "~/Applications/SillyTavern.app" },
-  { name: "VEIL", path: "~/Applications/VEIL.app" },
-  { name: "记账", path: "~/Library/Mobile Documents/com~apple~CloudDocs/记账/记账网页版.html" }
+  { name: "酒馆", path: "/Applications/SillyTavern.app", apps: ["SillyTavern"] },
+  { name: "VEIL", path: "~/Applications/VEIL.app", apps: ["VEIL"] },
+  { name: "记账", path: "/Applications/记账.app", apps: ["记账", "记账网页版"] }
 ];
 const settings = Object.assign(
   { size: 1, opacity: 1, speech: 1, alwaysTop: true, water: false, sound: true, waterMins: 45, pomoMins: 25, restMins: 5, timerMins: 10, links: DEFAULT_LINKS },
   store.get("settings", {})
 );
-/* 快捷打开迁移：旧版网址一律换成本地应用/文件路径（设置里可改 app 路径） */
+/* 快捷打开迁移：旧版网址、记账旧 HTML（会进浏览器）一律换成 app；
+   用户自己改过的 app 路径保留，apps 兜底名始终带上（设置里可改 app 路径） */
 settings.links = DEFAULT_LINKS.map((d) => {
   const old = (settings.links || []).find((l) => l.name === d.name);
-  const keep = old && old.path && !/^https?:\/\//.test(old.path);
-  return { name: d.name, path: keep ? old.path : d.path };
+  const keep = old && old.path && !/^https?:\/\//.test(old.path) && !/\.html?$/i.test(old.path);
+  return { name: d.name, path: keep ? old.path : d.path, apps: d.apps.slice() };
 });
 function saveSettings() { store.set("settings", settings); }
 
@@ -417,7 +420,7 @@ function renderQuickLinks() {
 function openApp(link) {
   if (!link.path) { say("那个…还没填应用路径呢，去设置里填…"); return; }
   if (invoke) {
-    invoke("open_app", { path: link.path })
+    invoke("open_app", { path: link.path, apps: link.apps || [] })
       .then(() => say("嗯…打开" + link.name + "啦"))
       .catch(() => say("呜…找不到这个应用，去设置里填对 app 路径…", 4200));
   } else {
