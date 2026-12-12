@@ -68,13 +68,6 @@ const LINES = {
     "呜…有点难…",
     "那个…马上就想到了…"
   ],
-  sad: [
-    "呜…出错了…",
-    "那个…没关系的…",
-    "妈咪…再试一次…？",
-    "呜呜…吉伊陪妈咪改",
-    "嗯…一定能修好的…"
-  ],
   sleep: [
     "呼…呼…",
     "嗯…梦到妈咪了…",
@@ -129,7 +122,7 @@ function pickLine(kind) {
 /* ---------------- 气泡 ---------------- */
 let bubbleTimer = null;
 /* 气泡自适应：按每个动作姿势图的实际头顶位置跟随，躺下/蹦起都保持正常间隔 */
-const POSE_TOP = { idle:.03, typing:.03, sleep:.225, hop:.065, sing:.03, think:.03, sad:.03 };
+const POSE_TOP = { idle:.03, typing:.03, sleep:.225, hop:.065, sing:.03, think:.03 };
 function placeBubble() {
   const r = $("#pet-img").getBoundingClientRect();
   if (!r.height) return;
@@ -161,46 +154,43 @@ let sleepEnteredAt = 0;
 
 const STATUS_TEXT = {
   idle: "陪妈咪中…", typing: "跟妈咪一起敲…", sleep: "在小窝里睡着了…",
-  hop: "蹦蹦跳跳中…", sing: "小声唱歌中…", think: "思考中…",
-sad: "有点委屈…"
+  hop: "蹦蹦跳跳中…", sing: "小声唱歌中…", think: "思考中…"
 };
 
 /* 动作帧姿势图：按状态切换（统一画布、底部对齐） */
 const POSES = {
   idle: "assets/pose-idle.png", typing: "assets/pose-typing-a.png",
   sleep: "assets/pose-sleep.png", hop: "assets/pose-hop-a.png",
-  sing: "assets/pose-sing.png", think: "assets/pose-think.png",
-  sad: "assets/pose-sad.png"
+  sing: "assets/pose-sing.png", think: "assets/pose-think.png"
 };
 const TYPING_FRAMES = ["assets/pose-typing-a.png", "assets/pose-typing-b.png"];
 const HOP_FRAMES = ["assets/pose-hop-a.png", "assets/pose-hop-b.png"]; // 左脚抬 / 右脚抬，交替
-[...Object.values(POSES), ...TYPING_FRAMES, ...HOP_FRAMES].forEach((src) => { const i = new Image(); i.src = src; });
+[...Object.values(POSES), ...TYPING_FRAMES, ...HOP_FRAMES].forEach((src) => { const i = new Image(); i.src = src; if (i.decode) i.decode().catch(() => {}); });
 const petImg = $("#pet-img");
-let typingFrameTimer = null;
 let typingFrameIdx = 0;
+let lastTypingFlipAt = 0;
+let typingStopTimer = null;
 function showPose(name) {
   const src = POSES[name] || POSES.idle;
   if (!petImg.src.endsWith(src)) petImg.src = src;
 }
+function flipTypingFrame() {
+  const now = performance.now();
+  if (now - lastTypingFlipAt < 55) return; // 极快连打时合并到约 18 帧/秒，避免闪烁，其余按键即时跟随
+  lastTypingFlipAt = now;
+  typingFrameIdx = 1 - typingFrameIdx;
+  petImg.src = TYPING_FRAMES[typingFrameIdx];
+  app.dataset.typingFrame = typingFrameIdx ? "b" : "a";
+}
 function startTypingFrames() {
-  stopTypingFrames();
   typingFrameIdx = 0;
+  lastTypingFlipAt = performance.now();
   petImg.src = TYPING_FRAMES[0];
   app.dataset.typingFrame = "a";
-  const tick = () => {
-    typingFrameIdx = 1 - typingFrameIdx;
-    petImg.src = TYPING_FRAMES[typingFrameIdx];
-    app.dataset.typingFrame = typingFrameIdx ? "b" : "a";
-    // 真人节奏：快慢不一，偶尔停顿一下想一想，不机械等间隔
-    const r = Math.random();
-    const delay = r < 0.12 ? 340 + Math.random() * 180 : 125 + Math.random() * 105;
-    typingFrameTimer = setTimeout(tick, delay);
-  };
-  typingFrameTimer = setTimeout(tick, 170);
 }
 function stopTypingFrames() {
-  if (typingFrameTimer) clearTimeout(typingFrameTimer);
-  typingFrameTimer = null;
+  if (typingStopTimer) clearTimeout(typingStopTimer);
+  typingStopTimer = null;
 }
 
 /* 蹦蹦跳：rAF 物理驱动，匀速来回走动不卡顿；每跳落地换一只脚，不翻面 */
@@ -238,6 +228,8 @@ function startHop() {
     shadow.style.left = "calc(50% + " + x.toFixed(1) + "px)";
     shadow.style.transform = "translateX(-50%) scaleX(" + (1 - 0.3 * air).toFixed(3) + ")";
     shadow.style.opacity = String(0.95 - 0.42 * air);
+    const outfit = $("#pet-outfit");
+    if (outfit) outfit.style.transform = "translateY(" + (-2.2 * air).toFixed(2) + "px) rotate(" + (-tilt * 0.38).toFixed(2) + "deg)";
     hopRaf = requestAnimationFrame(frame);
   };
   hopRaf = requestAnimationFrame(frame);
@@ -248,6 +240,7 @@ function stopHop() {
   const wrap = $("#pet-wrap"), shadow = $("#ground-shadow");
   if (wrap) wrap.style.transform = "";
   if (shadow) { shadow.style.left = ""; shadow.style.transform = ""; shadow.style.opacity = ""; }
+  const outfit = $("#pet-outfit"); if (outfit) outfit.style.transform = "";
 }
 
 function setState(next, opts) {
@@ -259,6 +252,7 @@ function setState(next, opts) {
   else if (next === "hop") { stopTypingFrames(); petImg.src = HOP_FRAMES[0]; startHop(); }
   else { stopTypingFrames(); stopHop(); showPose(next); }
   $("#menu-status").textContent = STATUS_TEXT[next] || "陪妈咪中…";
+  try { renderOutfit(); } catch (e) { /* 游戏数据尚未初始化时跳过，启动渲染会补上 */ }
   if (opts.say !== false) sayKind(next);
   clearTimeout(stateTimer);
   if (opts.duration) {
@@ -272,16 +266,16 @@ function onKeyActivity() {
   pokeActivity();
   lastKeyAt = Date.now();
   if (state !== "typing") setState("typing");
-  clearTimeout(stateTimer);
-  const checkStop = () => {
-    if (state !== "typing") return;
-    if (Date.now() - lastKeyAt >= 2400 && Date.now() > manualUntil) {
-      setState("idle", { say: false });
-    } else {
-      stateTimer = setTimeout(checkStop, 1200);
-    }
-  };
-  stateTimer = setTimeout(checkStop, 2500);
+  else flipTypingFrame(); // 每次真实按键立刻换爪尖帧，不等定时器
+  if (!typingStopTimer) {
+    const checkStop = () => {
+      typingStopTimer = null;
+      if (state !== "typing") return;
+      if (Date.now() - lastKeyAt >= 2400 && Date.now() > manualUntil) setState("idle", { say: false });
+      else typingStopTimer = setTimeout(checkStop, 400);
+    };
+    typingStopTimer = setTimeout(checkStop, 400);
+  }
 }
 
 /* 自动行为调度 */
@@ -300,7 +294,7 @@ setInterval(() => {
   // 随机小动作
   if (state === "idle" && now > nextRandomAt && now > manualUntil && !panelOpen) {
     nextRandomAt = now + 18000 + Math.random() * 17000;
-    const act = ["hop", "hop", "sing", "sing", "think", "sleep", "sad"][Math.floor(Math.random() * 7)];
+    const act = ["hop", "hop", "sing", "sing", "think", "sleep"][Math.floor(Math.random() * 6)];
     const dur = act === "sleep" ? 22000 : 5500 + Math.random() * 2000;
     manualUntil = now + dur;
     setState(act, { duration: dur });
@@ -698,17 +692,17 @@ const FURNITURE = [
 ];
 const CLOTHES = [
   { id: "bow", name: "蕾丝蝴蝶结", price: 50, desc: "三层蕾丝边，中间一颗小珍珠。", svg: svgWrap('<defs><linearGradient id="bw" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fde3ea"/><stop offset=".55" stop-color="#f6c3d1"/><stop offset="1" stop-color="#efa9bd"/></linearGradient></defs><path d="M24 24 7 12c-2 8-2 16 0 24zM24 24l17-12c2 8 2 16 0 24z" fill="url(#bw)" stroke="#e5a3b8" stroke-width="1.5" stroke-linejoin="round"/><path d="M10 16c4 2 8 4 11 7M10 32c4-2 8-4 11-7M38 16c-4 2-8 4-11 7M38 32c-4-2-8-4-11-7" fill="none" stroke="#fff" stroke-width="1.6" stroke-dasharray="2.4 2.2" stroke-linecap="round"/><circle cx="24" cy="24" r="6" fill="#f9d3de" stroke="#e5a3b8"/><circle cx="24" cy="24" r="2.6" fill="#fff"/><circle cx="23" cy="23" r=".9" fill="#f6c3d1"/>'),
-    wear: '<svg viewBox="0 0 520 530"><defs><linearGradient id="bww" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fde3ea"/><stop offset=".55" stop-color="#f6c3d1"/><stop offset="1" stop-color="#efa9bd"/></linearGradient></defs><g transform="translate(358 64) rotate(12)"><path d="M0 0-66-40c-6 26-6 54 0 80zM0 0l66-40c6 26 6 54 0 80z" fill="url(#bww)" stroke="#e5a3b8" stroke-width="5" stroke-linejoin="round"/><path d="M-56-28c14 7 28 15 40 25M-56 28c14-7 28-15 40-25M56-28c-14 7-28 15-40 25M56 28c-14-7-28-15-40-25" fill="none" stroke="#fff" stroke-width="5" stroke-dasharray="8 7" stroke-linecap="round"/><circle r="20" fill="#f9d3de" stroke="#e5a3b8" stroke-width="4"/><circle r="9" fill="#fff"/><circle cx="-3" cy="-3" r="3" fill="#f6c3d1"/></g></svg>' },
+    wear: '<svg viewBox="0 0 520 530"><defs><linearGradient id="bww" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffeef3"/><stop offset=".5" stop-color="#f7c9d6"/><stop offset="1" stop-color="#eda3ba"/></linearGradient><linearGradient id="bww2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff7f9"/><stop offset="1" stop-color="#f3b7c9"/></linearGradient></defs><ellipse cx="366" cy="112" rx="58" ry="13" fill="rgba(190,130,150,.18)"/><g transform="translate(366 76) rotate(13)"><path d="M-4 8C-24 26-34 48-36 74l22-9 10 15c4-24 6-47 4-72zM8 8c18 20 26 42 26 68l-20-10-11 14C1 56-1 32 8 8z" fill="url(#bww2)" stroke="#e3a0b5" stroke-width="3.5" stroke-linejoin="round"/><path d="M0 0C-30-30-58-38-74-28c-10 22-8 48 4 66C-48 42-22 24 0 8zM0 0c30-30 58-38 74-28 10 22 8 48-4 66C48 42 22 24 0 8z" fill="url(#bww)" stroke="#df97ae" stroke-width="4" stroke-linejoin="round"/><path d="M-62-20c14 6 28 15 40 26M-58 28c13-8 26-17 38-27M62-20C48-14 34-5 22 6M58 28C45 20 32 11 20 1" fill="none" stroke="rgba(255,255,255,.85)" stroke-width="4" stroke-dasharray="7 6" stroke-linecap="round"/><path d="M-48-8c12 3 24 8 34 15M48-8c-12 3-24 8-34 15" fill="none" stroke="rgba(205,125,150,.35)" stroke-width="5" stroke-linecap="round"/><circle cx="-70" cy="-24" r="5" fill="#fff"/><circle cx="-66" cy="34" r="5" fill="#fff"/><circle cx="70" cy="-24" r="5" fill="#fff"/><circle cx="66" cy="34" r="5" fill="#fff"/><rect x="-17" y="-15" width="34" height="34" rx="13" fill="#f9d7e0" stroke="#df97ae" stroke-width="3.5"/><circle r="8.5" fill="#fff"/><circle cx="-3" cy="-3" r="2.8" fill="#f6c3d1"/><circle cx="-25" cy="14" r="4.5" fill="#fff"/><circle cx="25" cy="14" r="4.5" fill="#fff"/></g></svg>' },
   { id: "scarf", name: "格纹奶油围巾", price: 65, desc: "细格纹加流苏，冬天不冷啦。", svg: svgWrap('<defs><linearGradient id="sc" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fdf0cd"/><stop offset="1" stop-color="#f4dfae"/></linearGradient></defs><path d="M9 16c10 7 20 7 30 0l-2 11c-9 5-17 5-26 0z" fill="url(#sc)" stroke="#e0c48d" stroke-width="1.5"/><path d="M15 18v9M24 21v8M33 18v9M11 22c9 5 17 5 26 0" stroke="#e8b7a5" stroke-width="1.5"/><path d="M30 25l5 16h-11l-2-13z" fill="url(#sc)" stroke="#e0c48d" stroke-width="1.5"/><path d="M25 41v4M29 41v4M33 41v4" stroke="#e0c48d" stroke-width="1.8" stroke-linecap="round"/>'),
-    wear: '<svg viewBox="0 0 520 530"><defs><linearGradient id="scw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fdf0cd"/><stop offset="1" stop-color="#f4dfae"/></linearGradient></defs><path d="M112 298c94 52 202 52 296 0l-15 56c-86 40-180 40-266 0z" fill="url(#scw)" stroke="#e0c48d" stroke-width="5"/><path d="M160 322v34M220 336v34M280 340v34M340 336v34M128 330c86 40 178 40 264 0" stroke="#e8b7a5" stroke-width="5"/><path d="M332 344l24 94h-56l-13-78z" fill="url(#scw)" stroke="#e0c48d" stroke-width="5"/><path d="M306 438v16M322 438v16M338 438v16M354 438v16" stroke="#e0c48d" stroke-width="6" stroke-linecap="round"/></svg>' },
+    wear: '<svg viewBox="0 0 520 530"><defs><linearGradient id="scw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff6dc"/><stop offset=".55" stop-color="#fbe7bb"/><stop offset="1" stop-color="#f2d49c"/></linearGradient><clipPath id="scclip"><path d="M118 292c44 30 92 44 142 44s98-14 142-44l-10 58c-40 24-84 36-132 36s-92-12-132-36z"/><path d="M318 356l34 86c-22 8-46 8-68 0l-8-74z"/></clipPath></defs><ellipse cx="260" cy="398" rx="132" ry="18" fill="rgba(180,145,105,.16)"/><path d="M118 292c44 30 92 44 142 44s98-14 142-44l-10 58c-40 24-84 36-132 36s-92-12-132-36z" fill="url(#scw)" stroke="#dcb87e" stroke-width="4" stroke-linejoin="round"/><path d="M318 356l34 86c-22 8-46 8-68 0l-8-74z" fill="url(#scw)" stroke="#dcb87e" stroke-width="4" stroke-linejoin="round"/><g clip-path="url(#scclip)" stroke-width="7" opacity=".55"><path d="M150 282v118M205 300v100M260 308v96M315 300v142M370 282v118" stroke="#eec9b8"/><path d="M105 322c100 42 210 42 310 0M105 356c100 42 210 42 310 0M270 402h96M270 428h96" stroke="#e8aebd" fill="none"/></g><path d="M132 310c82 40 174 40 256 0" fill="none" stroke="rgba(255,255,255,.8)" stroke-width="6" stroke-linecap="round"/><path d="M286 364c18 10 38 10 58 0" fill="none" stroke="rgba(190,150,95,.4)" stroke-width="6" stroke-linecap="round"/><g stroke="#dcb87e" stroke-width="5" stroke-linecap="round"><path d="M292 442v17M308 446v17M324 446v17M340 442v17"/></g><circle cx="318" cy="366" r="17" fill="#fdf0cd" stroke="#dcb87e" stroke-width="4"/><path d="M306 358c8 6 16 6 24 0" fill="none" stroke="#e8aebd" stroke-width="5" stroke-linecap="round"/></svg>' },
   { id: "nightcap", name: "星星睡帽", price: 60, desc: "帽尖一颗星星，盖毯子睡时戴。", svg: svgWrap('<defs><linearGradient id="nc" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d9eaf2"/><stop offset="1" stop-color="#a9c9dc"/></linearGradient></defs><path d="M10 34c2-17 13-26 25-26 10 0 17 6 20 15l-9 2c-2-6-6-9-11-9-7 0-12 5-14 13z" fill="url(#nc)" stroke="#93b8c9" stroke-width="1.5"/><path d="M18 22l1.6 3.6L23 27l-3.4 1.4L18 32l-1.6-3.6L13 27l3.4-1.4zM32 15l1.2 2.8 2.8 1.2-2.8 1.2L32 23l-1.2-2.8L28 19l2.8-1.2z" fill="#fff3c4"/><path d="M8 34h32v7H8z" fill="#fff" stroke="#d8e2ea" stroke-width="1.5"/><path d="M12 37.5h24" stroke="#f6c3d1" stroke-width="1.6" stroke-dasharray="3 2.4"/><path d="M45 19l1.8 4 4.2.6-3 3 .8 4.4-3.8-2-3.8 2 .8-4.4-3-3 4.2-.6z" fill="#f9dfae" stroke="#e8c98a"/>'),
-    wear: '<svg viewBox="0 0 520 530"><defs><linearGradient id="ncw" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d9eaf2"/><stop offset="1" stop-color="#a9c9dc"/></linearGradient></defs><path d="M108 134c15-80 78-126 154-126 68 0 118 39 141 98l-60 13c-14-39-41-58-78-58-47 0-82 31-97 80z" fill="url(#ncw)" stroke="#93b8c9" stroke-width="5"/><path d="M190 62l7 16 17 2-12 12 3 17-15-8-15 8 3-17-12-12 17-2zM300 34l5 12 13 2-9 9 2 13-11-6-11 6 2-13-9-9 13-2z" fill="#fff3c4"/><rect x="98" y="126" width="306" height="44" rx="22" fill="#fff" stroke="#d8e2ea" stroke-width="5"/><path d="M122 148h258" stroke="#f6c3d1" stroke-width="5" stroke-dasharray="10 8" stroke-linecap="round"/><path d="M408 76l9 20 22 3-16 15 4 22-19-10-19 10 4-22-16-15 22-3z" fill="#f9dfae" stroke="#e8c98a" stroke-width="4" stroke-linejoin="round"/></svg>' },
+    wear: '<svg viewBox="0 0 520 530"><defs><linearGradient id="ncw" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e3f0f6"/><stop offset=".55" stop-color="#bcd9e8"/><stop offset="1" stop-color="#93bcd2"/></linearGradient></defs><path d="M112 142c8-72 62-122 142-128 58-4 104 24 132 72l42 34c10 9 4 26-9 28l-58 8c-16-38-48-60-92-62-58-3-104 28-126 74z" fill="url(#ncw)" stroke="#87aec2" stroke-width="4" stroke-linejoin="round"/><path d="M150 96c26-34 62-54 106-56M176 126c22-30 54-48 94-50" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="7" stroke-linecap="round"/><path d="M196 52l6 15 16 2-12 11 3 16-13-8-13 8 3-16-12-11 16-2zM292 34l5 12 13 2-10 9 3 13-11-7-11 7 3-13-10-9 13-2zM338 84l4 10 11 1-8 8 2 11-9-6-9 6 2-11-8-8 11-1z" fill="#fff0bd" stroke="#e6c87e" stroke-width="2.5" stroke-linejoin="round"/><path d="M238 78c10-12 28-12 36 0-12 4-24 4-36 0z" fill="#fff7d6"/><rect x="100" y="132" width="322" height="48" rx="24" fill="#fff" stroke="#d5e2ea" stroke-width="4"/><path d="M128 140v32M162 140v32M196 140v32M230 140v32M264 140v32M298 140v32M332 140v32M366 140v32M396 140v32" stroke="#e3edf2" stroke-width="6" stroke-linecap="round"/><path d="M118 156h286" stroke="#f2b8c9" stroke-width="5" stroke-dasharray="11 9" stroke-linecap="round"/><circle cx="428" cy="142" r="25" fill="#fff" stroke="#d5e2ea" stroke-width="4"/><path d="M414 130c8-7 20-7 28 0M412 146c10 7 22 7 32 0" fill="none" stroke="#e8f0f4" stroke-width="5" stroke-linecap="round"/></svg>' },
   { id: "sweater", name: "针织粉毛衣", price: 110, desc: "一针一线织的，胸口有小爱心。", svg: svgWrap('<defs><linearGradient id="sw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f9d3de"/><stop offset="1" stop-color="#efa9bd"/></linearGradient></defs><path d="M17 10h14l10 8-6 8v15H13V26l-6-8z" fill="url(#sw)" stroke="#e5a3b8" stroke-width="1.5" stroke-linejoin="round"/><path d="M16 17l3 3 3-3 3 3 3-3 3 3M16 24l3 3 3-3 3 3 3-3 3 3" fill="none" stroke="#fff" stroke-width="1.5"/><path d="M24 35c-4-3-7-5-7-8 0-2 3-3 4-1l3 3 3-3c1-2 4-1 4 1 0 3-3 5-7 8z" fill="#fff"/><path d="M13 38h22M18 10c1.8 3.4 10.2 3.4 12 0" fill="none" stroke="#fff" stroke-width="2.2"/>'),
-    wear: '<svg viewBox="0 0 520 530"><defs><linearGradient id="sww" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f9d3de"/><stop offset="1" stop-color="#efa9bd"/></linearGradient></defs><path d="M124 316c36 23 74 34 136 34s100-11 136-34l24 132c-94 35-220 35-314 0z" fill="url(#sww)" stroke="#e5a3b8" stroke-width="5"/><path d="M150 366l18 18 18-18 18 18 18-18 18 18 18-18 18 18 18-18 18 18 18-18M150 402l18 18 18-18 18 18 18-18 18 18 18-18 18 18 18-18 18 18 18-18" fill="none" stroke="rgba(255,255,255,.75)" stroke-width="6" stroke-linejoin="round"/><path d="M260 452c-22-16-38-28-38-44 0-11 16-16 24-6l14 15 14-15c8-10 24-5 24 6 0 16-16 28-38 44z" fill="#fff"/><path d="M114 428c96 32 196 32 292 0" fill="none" stroke="#fff" stroke-width="12"/></svg>' },
+    wear: '<svg viewBox="0 0 520 530"><defs><linearGradient id="sww" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbdbe3"/><stop offset=".55" stop-color="#f4bccd"/><stop offset="1" stop-color="#e99fb4"/></linearGradient><clipPath id="swclip"><path d="M150 306c34 22 70 32 110 32s76-10 110-32l42 34-28 42 14 78c-86 26-190 26-276 0l14-78-28-42z"/></clipPath></defs><ellipse cx="260" cy="472" rx="138" ry="17" fill="rgba(190,120,140,.16)"/><path d="M150 306c34 22 70 32 110 32s76-10 110-32l42 34-28 42 14 78c-86 26-190 26-276 0l14-78-28-42z" fill="url(#sww)" stroke="#dd93aa" stroke-width="4" stroke-linejoin="round"/><g clip-path="url(#swclip)"><path d="M118 372l24 20 24-20 24 20 24-20 24 20 24-20 24 20 24-20 24 20 24-20 24 20 24-20M118 404l24 20 24-20 24 20 24-20 24 20 24-20 24 20 24-20 24 20 24-20 24 20 24-20" fill="none" stroke="rgba(255,255,255,.62)" stroke-width="6" stroke-linejoin="round"/><path d="M140 330c-8 42-8 84 2 126M380 330c8 42 8 84-2 126" fill="none" stroke="rgba(205,125,150,.28)" stroke-width="9" stroke-linecap="round"/></g><path d="M196 310c18 16 40 24 64 24s46-8 64-24l-10 26c-34 16-74 16-108 0z" fill="#fff" stroke="#eec3d0" stroke-width="3.5"/><path d="M216 322v12M240 330v12M264 332v12M288 330v12M310 322v12" stroke="#f2cfda" stroke-width="5" stroke-linecap="round"/><path d="M108 340l36 42M412 340l-36 42" stroke="#fff" stroke-width="15" stroke-linecap="round"/><path d="M126 448c88 24 180 24 268 0l4 14c-90 25-186 25-276 0z" fill="#fff" opacity=".92"/><path d="M150 452v12M190 460v12M230 464v12M270 464v12M310 460v12M350 452v12" stroke="#f2cfda" stroke-width="6" stroke-linecap="round"/><path d="M260 438c-26-19-44-33-44-52 0-13 19-19 29-7l15 16 15-16c10-12 29-6 29 7 0 19-18 33-44 52z" fill="#fff" stroke="#eec3d0" stroke-width="3"/><path d="M232 398c8-7 18-6 24 2M264 400c6-8 16-9 24-2" fill="none" stroke="#f6c3d1" stroke-width="4" stroke-dasharray="6 5" stroke-linecap="round"/></svg>' },
   { id: "starclip", name: "珍珠星星发夹", price: 35, desc: "星星边上缀着小珍珠。", svg: svgWrap('<defs><radialGradient id="st" cx=".4" cy=".35" r=".9"><stop offset="0" stop-color="#fff3c4"/><stop offset="1" stop-color="#f4cf7d"/></radialGradient></defs><path d="M24 6l5.4 12L42 19.6l-9.4 8.6L35.4 41 24 34.6 12.6 41l2.8-12.8L6 19.6 18.6 18z" fill="url(#st)" stroke="#e0b95e" stroke-width="1.5" stroke-linejoin="round"/><circle cx="19" cy="20" r="2" fill="#fff"/><circle cx="29" cy="25" r="1.7" fill="#fff"/><circle cx="24" cy="31" r="1.5" fill="#fff"/><circle cx="20" cy="18" r="1" fill="#f6c3d1"/>'),
-    wear: '<svg viewBox="0 0 520 530"><defs><radialGradient id="stw" cx=".4" cy=".35" r=".9"><stop offset="0" stop-color="#fff3c4"/><stop offset="1" stop-color="#f4cf7d"/></radialGradient></defs><path d="M150 52l19 42 46 6-34 31 10 46-41-23-41 23 10-46-34-31 46-6z" fill="url(#stw)" stroke="#e0b95e" stroke-width="5" stroke-linejoin="round"/><circle cx="132" cy="104" r="8" fill="#fff"/><circle cx="170" cy="122" r="7" fill="#fff"/><circle cx="150" cy="142" r="6" fill="#fff"/><circle cx="138" cy="96" r="3" fill="#f6c3d1"/></svg>' },
+    wear: '<svg viewBox="0 0 520 530"><defs><radialGradient id="stw" cx=".38" cy=".3" r=".95"><stop offset="0" stop-color="#fff8d8"/><stop offset=".55" stop-color="#fbe3a1"/><stop offset="1" stop-color="#eec26e"/></radialGradient></defs><ellipse cx="158" cy="132" rx="46" ry="10" fill="rgba(190,155,90,.18)"/><path d="M158 42l17 38 41 5-30 28 8 41-36-21-36 21 8-41-30-28 41-5z" fill="url(#stw)" stroke="#dda94f" stroke-width="4" stroke-linejoin="round"/><path d="M158 42v69M100 85l58 26 58-26M122 154l36-43 36 43" fill="none" stroke="rgba(255,255,255,.65)" stroke-width="4" stroke-linejoin="round"/><circle cx="146" cy="82" r="7" fill="#fff"/><circle cx="172" cy="104" r="6" fill="#fff"/><circle cx="152" cy="122" r="5" fill="#fff"/><circle cx="143" cy="78" r="2.6" fill="#f6c3d1"/><path d="M112 128c14 16 32 24 52 22" fill="none" stroke="#e8c98a" stroke-width="4" stroke-dasharray="2 9" stroke-linecap="round"/><circle cx="112" cy="128" r="6" fill="#fff" stroke="#ecd9ae" stroke-width="2.5"/><circle cx="138" cy="144" r="5.5" fill="#fff" stroke="#ecd9ae" stroke-width="2.5"/><circle cx="164" cy="150" r="5" fill="#fff" stroke="#ecd9ae" stroke-width="2.5"/></svg>' },
   { id: "apron", name: "蕾丝小围裙", price: 80, desc: "口袋上绣着小草莓，帮妈咪做饭。", svg: svgWrap('<defs><linearGradient id="ap" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#fdf0f3"/></linearGradient></defs><path d="M17 8h14l4 12 3 21H10l3-21z" fill="url(#ap)" stroke="#eec3d0" stroke-width="1.5"/><path d="M12 24h24" stroke="#f6c3d1" stroke-width="3"/><path d="M11 38c3 2.4 5 2.4 7 0s4 2.4 6 0 4 2.4 6 0 4 2.4 7 0" fill="none" stroke="#f0cbd5" stroke-width="1.8"/><rect x="18" y="29" width="12" height="9" rx="2.5" fill="#fdf1f4" stroke="#f0cbd5"/><circle cx="24" cy="33.5" r="2.6" fill="#ef8fab"/><path d="M24 31c.4-1.4 1.4-2.2 2.8-2.4" fill="none" stroke="#8fb996" stroke-width="1.4"/><circle cx="20" cy="13" r="1.5" fill="#f6c3d1"/><circle cx="28" cy="13" r="1.5" fill="#f6c3d1"/>'),
-    wear: '<svg viewBox="0 0 520 530"><defs><linearGradient id="apw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#fdf0f3"/></linearGradient></defs><path d="M172 304h176l28 154H144z" fill="url(#apw)" stroke="#eec3d0" stroke-width="5"/><path d="M160 374h200" stroke="#f6c3d1" stroke-width="14"/><path d="M150 446c22 16 38 16 55 0s33 16 55 0 33 16 55 0 33 16 55 0" fill="none" stroke="#f0cbd5" stroke-width="7"/><rect x="220" y="392" width="80" height="56" rx="13" fill="#fdf1f4" stroke="#f0cbd5" stroke-width="4"/><circle cx="260" cy="420" r="15" fill="#ef8fab"/><path d="M260 406c3-8 9-13 18-14" fill="none" stroke="#8fb996" stroke-width="6" stroke-linecap="round"/><circle cx="226" cy="330" r="7" fill="#f6c3d1"/><circle cx="294" cy="330" r="7" fill="#f6c3d1"/></svg>' }
+    wear: '<svg viewBox="0 0 520 530"><defs><linearGradient id="apw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#fff7f9"/><stop offset="1" stop-color="#fbe9ee"/></linearGradient></defs><ellipse cx="260" cy="470" rx="122" ry="16" fill="rgba(190,140,155,.15)"/><path d="M198 300c-2-13 2-24 11-32M322 300c2-13-2-24-11-32" fill="none" stroke="#eec3d0" stroke-width="10" stroke-linecap="round"/><circle cx="212" cy="268" r="8" fill="#f9d3de" stroke="#e3a0b5" stroke-width="3"/><circle cx="308" cy="268" r="8" fill="#f9d3de" stroke="#e3a0b5" stroke-width="3"/><path d="M182 296h156l34 158c-72 22-152 22-224 0z" fill="url(#apw)" stroke="#e7b7c5" stroke-width="4" stroke-linejoin="round"/><path d="M196 312h128" stroke="#f6d7df" stroke-width="5" stroke-dasharray="10 8" stroke-linecap="round"/><path d="M164 366c64 18 128 18 192 0l6 30c-68 18-136 18-204 0z" fill="#f9d3de"/><path d="M260 382l-42-22c-4 16-2 32 6 46zM260 382l42-22c4 16 2 32-6 46z" fill="#f4bccd" stroke="#e3a0b5" stroke-width="3.5" stroke-linejoin="round"/><circle cx="260" cy="382" r="13" fill="#fff" stroke="#e3a0b5" stroke-width="3.5"/><rect x="216" y="404" width="88" height="56" rx="14" fill="#fff" stroke="#eec3d0" stroke-width="3.5"/><path d="M226 414h68" stroke="#f6d7df" stroke-width="4" stroke-dasharray="8 7" stroke-linecap="round"/><path d="M260 452c-17-12-25-22-25-34 0-9 13-13 20-5l5 6 5-6c7-8 20-4 20 5 0 12-8 22-25 34z" fill="#ef8fab"/><path d="M260 420c2-9 9-15 19-16M260 420c-2-8-8-13-17-14" fill="none" stroke="#8fb996" stroke-width="5" stroke-linecap="round"/><circle cx="250" cy="436" r="2.6" fill="#fff"/><circle cx="268" cy="442" r="2.6" fill="#fff"/><path d="M150 452c18 14 36 14 54 0s36 14 54 0 36 14 54 0 36 14 54 0" fill="none" stroke="#efc3d0" stroke-width="7" stroke-linecap="round"/><circle cx="204" cy="330" r="7" fill="#f6c3d1"/><circle cx="316" cy="330" r="7" fill="#f6c3d1"/></svg>' }
 ];
 const TASK_POOL = [
   { id: "drink", name: "喝三杯水", goal: 3 },
@@ -826,14 +820,61 @@ document.querySelectorAll("[data-game-action]").forEach((b) =>
   }));
 
 let tryOnId = null;
-function outfitHtml(ids) {
-  return ids.map((id) => (CLOTHES.find((c) => c.id === id) || {}).wear || "").join("");
+let currentFeedPose = "idle";
+let photoPose = "peace";
+/* 穿戴锚点：每张姿势图里身体位置不同（蹦跳/陪玩/比耶整体右移下移，
+   睡觉横躺、敲键盘头更低），衣服按姿势平移/缩放/旋转贴合，
+   而不是固定在待机坐标。x/y 单位为 520x530 画布像素，容器本身
+   在 pet-wrap 内随动作与 --pet-scale 一起动，所以尺寸变化也自适应。 */
+const OUTFIT_POSE = {
+  idle:  { x: 0,   y: 0,  s: 1,    r: 0 },
+  sing:  { x: 0,   y: 2,  s: 1,    r: 0 },
+  eat:   { x: 0,   y: 0,  s: 1,    r: 0 },
+  heart: { x: 0,   y: 0,  s: 1,    r: 0 },
+  smile: { x: 10,  y: 0,  s: 1.01, r: 0 },
+  think: { x: -7,  y: 5,  s: .99,  r: -3 },
+  hop:   { x: 53,  y: 21, s: .98,  r: 0 },
+  play:  { x: 48,  y: 21, s: .98,  r: 0 },
+  peace: { x: 53,  y: 21, s: .98,  r: 0 },
+  typing:{ x: 0,   y: 13, s: .97,  r: 0, hide: ["sweater", "apron"] },
+  sleep: { x: -148,y: 94, s: .8,   r: -16, hide: ["scarf", "sweater", "apron"] }
+};
+const OUTFIT_ITEM_POSE = {
+  typing: { scarf: { y: 8, s: .88 }, bow: { y: 6 }, nightcap: { y: 8 }, starclip: { y: 6 } },
+  sleep:  { nightcap: { x: 84, y: -8, s: 1.0, r: 8 }, bow: { x: 8, y: -4 }, starclip: { x: 4, y: -2 } },
+  hop:    { scarf: { r: -2 }, sweater: { y: 3 }, apron: { y: 3 } }
+};
+function outfitAnchor(id, pose) {
+  const base = OUTFIT_POSE[pose] || OUTFIT_POSE.idle;
+  const extra = (OUTFIT_ITEM_POSE[pose] || {})[id] || {};
+  return {
+    x: base.x + (extra.x || 0), y: base.y + (extra.y || 0),
+    s: base.s * (extra.s || 1), r: base.r + (extra.r || 0),
+    hide: !!(base.hide && base.hide.includes(id))
+  };
 }
-function renderOutfit() {
-  const html = outfitHtml(game.wearing);
-  $("#feed-outfit").innerHTML = html;
-  $("#pet-outfit").innerHTML = html;
-  const po = $("#photo-outfit"); if (po) po.innerHTML = html;
+function outfitHtml(ids, pose) {
+  pose = pose || "idle";
+  return ids.map((id) => {
+    const item = CLOTHES.find((c) => c.id === id);
+    if (!item || !item.wear) return "";
+    const a = outfitAnchor(id, pose);
+    if (a.hide) return "";
+    const style = "transform:translate(" + (a.x / 5.2).toFixed(2) + "%," + (a.y / 5.3).toFixed(2) +
+      "%) rotate(" + a.r + "deg) scale(" + a.s + ")";
+    return item.wear.replace("<svg ", '<svg class="wear-layer" data-cloth="' + id + '" style="' + style + '" ');
+  }).join("");
+}
+function renderOutfit(ids) {
+  ids = ids || game.wearing;
+  $("#pet-outfit").innerHTML = outfitHtml(ids, state);
+  $("#feed-outfit").innerHTML = outfitHtml(ids, currentFeedPose);
+  const po = $("#photo-outfit"); if (po) po.innerHTML = outfitHtml(ids, photoPose);
+}
+function setFeedPose(pet, src, pose) {
+  currentFeedPose = pose || "idle";
+  pet.src = src;
+  renderOutfit(tryOnId ? Array.from(new Set(game.wearing.concat(tryOnId))) : game.wearing);
 }
 function renderDecorInto(box, interactive) {
   box.innerHTML = "";
@@ -953,28 +994,28 @@ function feedFood(food) {
   setTimeout(() => {
     fly.remove();
     if (food.id === "broccoli") {
-      pet.src = "assets/pose-sad.png";
+      setFeedPose(pet, "assets/pose-think.png", "think");
       feedBubble("呜呜…吉伊不喜欢花椰菜…", 3200);
-      setTimeout(() => { pet.src = "assets/pose-idle.png"; feeding = false; renderFeed(); }, 2200);
+      setTimeout(() => { setFeedPose(pet, "assets/pose-idle.png", "idle"); feeding = false; renderFeed(); }, 2200);
       return;
     }
     wrap.classList.add("eating");
     let open = false;
     const chewIv = setInterval(() => {
       open = !open;
-      pet.src = open ? "assets/pose-eat-a.png" : "assets/pose-eat-b.png";
+      setFeedPose(pet, open ? "assets/pose-eat-a.png" : "assets/pose-eat-b.png", "eat");
       playSound("chew");
     }, 280);
     spawnHearts(4);
     setTimeout(() => {
       clearInterval(chewIv);
-      pet.src = "assets/pose-hop-a.png";
+      setFeedPose(pet, "assets/pose-hop-a.png", "hop");
       wrap.classList.remove("eating"); wrap.classList.add("happy");
       spawnHearts(5); playSound("happy");
       feedBubble(["嗯…好好吃…", "那个…谢谢妈咪…", "啊…！甜甜的…"][Math.floor(Math.random() * 3)], 3000);
       progressTask("feed");
       setTimeout(() => {
-        wrap.classList.remove("happy"); pet.src = "assets/pose-idle.png";
+        wrap.classList.remove("happy"); setFeedPose(pet, "assets/pose-idle.png", "idle");
         feeding = false; renderFeed();
       }, 1300);
     }, 2240);
@@ -993,18 +1034,18 @@ document.querySelectorAll("[data-play]").forEach((b) =>
       ball.style.animation = "none"; void ball.offsetWidth; ball.style.animation = "";
       wrap.classList.add("playing");
       feedBubble("啊…！小球滚过来了");
-      let pf = 0; pet.src = "assets/pose-play-a.png";
-      const piv = setInterval(() => { pf = 1 - pf; pet.src = pf ? "assets/pose-play-b.png" : "assets/pose-play-a.png"; }, 420);
-      setTimeout(() => { clearInterval(piv); ball.hidden = true; pet.src = "assets/pose-idle.png"; }, 2400);
+      let pf = 0; setFeedPose(pet, "assets/pose-play-a.png", "play");
+      const piv = setInterval(() => { pf = 1 - pf; setFeedPose(pet, pf ? "assets/pose-play-b.png" : "assets/pose-play-a.png", "play"); }, 420);
+      setTimeout(() => { clearInterval(piv); ball.hidden = true; setFeedPose(pet, "assets/pose-idle.png", "idle"); }, 2400);
     } else if (kind === "music") {
-      pet.src = "assets/pose-sing.png"; wrap.classList.add("playing");
+      setFeedPose(pet, "assets/pose-sing.png", "sing"); wrap.classList.add("playing");
       feedBubble("啦…啦啦…♪", 3200);
-      setTimeout(() => { pet.src = "assets/pose-idle.png"; }, 3200);
+      setTimeout(() => { setFeedPose(pet, "assets/pose-idle.png", "idle"); }, 3200);
     } else if (kind === "peek") {
-      pet.src = "assets/pose-think.png"; wrap.classList.add("playing");
+      setFeedPose(pet, "assets/pose-think.png", "think"); wrap.classList.add("playing");
       feedBubble("那个…吉伊藏好了吗…？");
-      setTimeout(() => { pet.src = "assets/pose-photo-peace.png"; wrap.classList.add("happy"); feedBubble("啊…！被妈咪找到啦"); }, 1500);
-      setTimeout(() => { pet.src = "assets/pose-idle.png"; }, 3000);
+      setTimeout(() => { setFeedPose(pet, "assets/pose-photo-peace.png", "peace"); wrap.classList.add("happy"); feedBubble("啊…！被妈咪找到啦"); }, 1500);
+      setTimeout(() => { setFeedPose(pet, "assets/pose-idle.png", "idle"); }, 3000);
     } else {
       wrap.classList.add("happy"); spawnHearts(4);
       feedBubble("嗯…妈咪的手暖暖的…");
@@ -1094,15 +1135,15 @@ function renderWardrobe() {
       pickedClothes = item.id; playSound("pop");
       const previewIds = Array.from(new Set(game.wearing.concat(item.id)));
       $("#clothes-detail").innerHTML = "<b>" + item.name + "</b><span>" + item.desc + "</span>" +
-        '<div class="tryon-stage"><img src="assets/pose-idle.png" alt="吉伊试穿" draggable="false" /><div class="tryon-outfit">' + outfitHtml(previewIds) + "</div></div>" +
+        '<div class="tryon-stage"><img src="assets/pose-idle.png" alt="吉伊试穿" draggable="false" /><div class="tryon-outfit">' + outfitHtml(previewIds, "idle") + "</div></div>" +
         '<div class="row-btns"><button class="ghost-btn" id="tryon-btn">' + (tryOnId === item.id ? "脱下试穿" : "试穿一下") + "</button>" + (owned
           ? '<button class="primary-btn" id="wear-btn">' + (wearing ? "脱下来" : "给吉伊穿上") + "</button>"
           : '<button class="primary-btn" id="goto-shop">去商城买</button>') + "</div>";
       $("#tryon-btn").addEventListener("click", () => {
         tryOnId = tryOnId === item.id ? null : item.id;
         const ids = tryOnId ? Array.from(new Set(game.wearing.concat(tryOnId))) : game.wearing;
-        $("#feed-outfit").innerHTML = outfitHtml(ids);
-        const po = $("#photo-outfit"); if (po) po.innerHTML = outfitHtml(ids);
+        $("#feed-outfit").innerHTML = outfitHtml(ids, currentFeedPose);
+        const po = $("#photo-outfit"); if (po) po.innerHTML = outfitHtml(ids, photoPose);
         feedBubble(tryOnId ? "那个…试穿看看，好看吗…？" : "嗯…脱下来啦");
         playSound("happy"); spawnHearts(2);
         $("#tryon-btn").textContent = tryOnId ? "脱下试穿" : "试穿一下";
@@ -1184,7 +1225,6 @@ $("#chat-pat").addEventListener("click", () => {
 /* 拍照：四姿势，canvas 导出 PNG 保存 */
 const PHOTO_POSES = { peace: "assets/pose-photo-peace.png", smile: "assets/pose-photo-smile.png",
   heart: "assets/pose-photo-heart.png", sleep: "assets/pose-sleep.png" };
-let photoPose = "peace";
 document.querySelectorAll("[data-photo-pose]").forEach((b) =>
   b.addEventListener("click", () => {
     photoPose = b.dataset.photoPose;
@@ -1192,6 +1232,7 @@ document.querySelectorAll("[data-photo-pose]").forEach((b) =>
     const img = $("#photo-pet");
     img.classList.remove("pose-pop"); void img.offsetWidth; img.classList.add("pose-pop");
     img.src = PHOTO_POSES[photoPose];
+    renderOutfit(tryOnId ? Array.from(new Set(game.wearing.concat(tryOnId))) : game.wearing);
     playSound("pop");
   }));
 function loadImg(src) { return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; }); }
@@ -1218,8 +1259,17 @@ $("#photo-save").addEventListener("click", async () => {
     for (const id of ids) {
       const item = CLOTHES.find((cl) => cl.id === id);
       if (!item || !item.wear) continue;
+      const a = outfitAnchor(id, photoPose);
+      if (a.hide) continue;
       const url = URL.createObjectURL(new Blob([item.wear], { type: "image/svg+xml" }));
-      try { const oi = await loadImg(url); x.drawImage(oi, 170, 300, 560, 571); } finally { URL.revokeObjectURL(url); }
+      try {
+        const oi = await loadImg(url);
+        x.save();
+        x.translate(450 + a.x * 560 / 520, 300 + 571 * .52 + a.y * 571 / 530);
+        x.rotate(a.r * Math.PI / 180); x.scale(a.s, a.s);
+        x.drawImage(oi, -280, -571 * .52, 560, 571);
+        x.restore();
+      } finally { URL.revokeObjectURL(url); }
     }
     x.fillStyle = "#cf7d97"; x.font = "600 44px -apple-system, 'PingFang SC', sans-serif";
     x.textAlign = "center"; x.fillText("吉伊的小家", 450, 1025);
@@ -1352,9 +1402,6 @@ window.addEventListener("message", (e) => {
   if (d.action === "typing") {
     let n = 0;
     const iv = setInterval(() => { onKeyActivity(); if (++n > 16) clearInterval(iv); }, 340);
-  } else if (d.action === "sad") {
-    manualUntil = Date.now() + 6000;
-    setState("sad", { duration: 5000 });
   } else if (d.action === "menu") {
     togglePanel("menu");
   } else if (["idle", "sleep", "hop", "sing", "think"].includes(d.action)) {
