@@ -1,8 +1,11 @@
+use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::{
     menu::{Menu, MenuItem},
     tray::TrayIconBuilder,
     AppHandle, Emitter, Manager, PhysicalPosition, WebviewWindow,
 };
+
+static ALWAYS_ON_TOP: AtomicBool = AtomicBool::new(true);
 
 /// 打开链接（系统默认浏览器）。只允许 http/https，避免任意命令。
 #[tauri::command]
@@ -176,6 +179,27 @@ fn apply_fullscreen_presence(window: &WebviewWindow, on: bool) {
             sel_registerName(b"setCanHide:\0".as_ptr() as *const c_char),
             if on { 0 } else { 1 },
         );
+        // 不随关闭释放；全屏 Space 里也要能被拖动
+        send_usize(
+            ns_window,
+            sel_registerName(b"setReleasedWhenClosed:\0".as_ptr() as *const c_char),
+            0,
+        );
+        send_usize(
+            ns_window,
+            sel_registerName(b"setMovable:\0".as_ptr() as *const c_char),
+            1,
+        );
+        if on {
+            // 不激活 app、不切换 Space 地把窗口带到最前（全屏酒馆上也能看见）
+            let send_void: MsgSendUsize =
+                std::mem::transmute(objc_msgSend as *const ());
+            send_void(
+                ns_window,
+                sel_registerName(b"orderFrontRegardless\0".as_ptr() as *const c_char),
+                0,
+            );
+        }
     }
 }
 
@@ -184,6 +208,7 @@ fn apply_fullscreen_presence(_window: &WebviewWindow, _on: bool) {}
 
 #[tauri::command]
 fn set_always_on_top(window: WebviewWindow, on: bool) -> Result<(), String> {
+    ALWAYS_ON_TOP.store(on, Ordering::Relaxed);
     window.set_always_on_top(on).map_err(|e| e.to_string())?;
     let _ = window.set_visible_on_all_workspaces(on);
     // 必须在 set_always_on_top 之后再抬原生 level，否则会被它降回 floating
@@ -278,7 +303,8 @@ pub fn run() {
                             let _ = win.set_visible_on_all_workspaces(true);
                             apply_fullscreen_presence(&win, true);
                             let _ = win.show();
-                            let _ = win.set_focus();
+                            // 不 set_focus：抢焦点会把用户从全屏 Space 切回桌面
+                            apply_fullscreen_presence(&win, true);
                             let _ = app.emit("click-through-off", ());
                         }
                     }
@@ -291,6 +317,23 @@ pub fn run() {
                     _ => {}
                 })
                 .build(app)?;
+
+            // 周期重申全屏辅助行为：进入/退出全屏 Space 后 macOS 有时会
+            // 重排窗口层级，重申 collection behavior + level + orderFront
+            // 保证吉伊在全屏 app（如酒馆）上也一直显示。
+            {
+                let handle = app.handle().clone();
+                std::thread::spawn(move || loop {
+                    std::thread::sleep(std::time::Duration::from_secs(2));
+                    if !ALWAYS_ON_TOP.load(Ordering::Relaxed) {
+                        continue;
+                    }
+                    if let Some(win) = handle.get_webview_window("main") {
+                        let _ = win.set_visible_on_all_workspaces(true);
+                        apply_fullscreen_presence(&win, true);
+                    }
+                });
+            }
 
             spawn_key_listener(app.handle().clone());
             Ok(())
