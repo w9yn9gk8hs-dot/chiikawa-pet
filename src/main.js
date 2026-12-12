@@ -186,14 +186,19 @@ function startTypingFrames() {
   typingFrameIdx = 0;
   petImg.src = TYPING_FRAMES[0];
   app.dataset.typingFrame = "a";
-  typingFrameTimer = setInterval(() => {
+  const tick = () => {
     typingFrameIdx = 1 - typingFrameIdx;
     petImg.src = TYPING_FRAMES[typingFrameIdx];
     app.dataset.typingFrame = typingFrameIdx ? "b" : "a";
-  }, 150);
+    // 真人节奏：快慢不一，偶尔停顿一下想一想，不机械等间隔
+    const r = Math.random();
+    const delay = r < 0.12 ? 340 + Math.random() * 180 : 125 + Math.random() * 105;
+    typingFrameTimer = setTimeout(tick, delay);
+  };
+  typingFrameTimer = setTimeout(tick, 170);
 }
 function stopTypingFrames() {
-  if (typingFrameTimer) clearInterval(typingFrameTimer);
+  if (typingFrameTimer) clearTimeout(typingFrameTimer);
   typingFrameTimer = null;
 }
 
