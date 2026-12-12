@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>吉伊桌宠</title>
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+<div id="app" data-state="idle">
+  <!-- 台词气泡 -->
+  <div id="bubble" class="bubble" aria-live="polite"><span id="bubble-text"></span></div>
+
+  <!-- 宠物舞台 -->
+  <div id="stage" title="点一点吉伊">
+    <div id="particles"></div>
+    <svg id="pet" viewBox="0 0 320 320" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="吉伊">
+      <defs>
+        <radialGradient id="bodyGrad" cx="50%" cy="38%" r="75%">
+          <stop offset="0%" stop-color="#ffffff"/>
+          <stop offset="70%" stop-color="#fdfbf7"/>
+          <stop offset="100%" stop-color="#f1ece2"/>
+        </radialGradient>
+        <linearGradient id="nestGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#f6e8dd"/>
+          <stop offset="100%" stop-color="#e8d3c0"/>
+        </linearGradient>
+        <linearGradient id="kbGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#ffffff"/>
+          <stop offset="100%" stop-color="#e9e4da"/>
+        </linearGradient>
+        <filter id="soft" x="-30%" y="-30%" width="160%" height="160%">
+          <feGaussianBlur stdDeviation="5"/>
+        </filter>
+      </defs>
+
+      <!-- 地面影子 -->
+      <ellipse id="shadow" cx="160" cy="292" rx="86" ry="13" fill="#3a3428" opacity="0.14" filter="url(#soft)"/>
+
+      <!-- 小窝（睡觉时出现） -->
+      <g id="nest">
+        <ellipse cx="160" cy="278" rx="118" ry="30" fill="url(#nestGrad)"/>
+        <ellipse cx="160" cy="268" rx="104" ry="25" fill="#fbf2e7"/>
+        <path d="M52 272 Q160 300 268 272 L268 284 Q160 312 52 284 Z" fill="#e2c9ae"/>
+        <path d="M66 266 q10 -8 20 0 M96 258 q10 -8 20 0 M204 258 q10 -8 20 0 M234 266 q10 -8 20 0" stroke="#d9bfa0" stroke-width="3" fill="none" stroke-linecap="round"/>
+        <circle cx="74" cy="252" r="7" fill="#f3c6cf"/>
+        <circle cx="246" cy="252" r="7" fill="#f3c6cf"/>
+      </g>
+
+      <!-- 身体组 -->
+      <g id="body-group">
+        <!-- 耳朵 -->
+        <g id="ear-l"><ellipse cx="96" cy="62" rx="17" ry="20" fill="url(#bodyGrad)" stroke="#e7dfd2" stroke-width="2"/><ellipse cx="96" cy="66" rx="8" ry="10" fill="#f7d9de"/></g>
+        <g id="ear-r"><ellipse cx="224" cy="62" rx="17" ry="20" fill="url(#bodyGrad)" stroke="#e7dfd2" stroke-width="2"/><ellipse cx="224" cy="66" rx="8" ry="10" fill="#f7d9de"/></g>
+        <!-- 身体 -->
+        <path id="body" d="M160 48 C226 48 258 104 256 168 C254 226 232 262 196 278 C176 287 144 287 124 278 C88 262 66 226 64 168 C62 104 94 48 160 48 Z" fill="url(#bodyGrad)" stroke="#e7dfd2" stroke-width="2"/>
+        <!-- 肚皮高光 -->
+        <ellipse cx="160" cy="232" rx="52" ry="38" fill="#ffffff" opacity="0.55"/>
+        <!-- 脚 -->
+        <ellipse id="foot-l" cx="118" cy="286" rx="20" ry="10" fill="#fdfbf7" stroke="#e7dfd2" stroke-width="2"/>
+        <ellipse id="foot-r" cx="202" cy="286" rx="20" ry="10" fill="#fdfbf7" stroke="#e7dfd2" stroke-width="2"/>
+        <!-- 眉毛 -->
+        <path id="brow-l" d="M104 118 q12 -7 24 -2" stroke="#6b5a4a" stroke-width="4" fill="none" stroke-linecap="round"/>
+        <path id="brow-r" d="M192 116 q12 -5 24 2" stroke="#6b5a4a" stroke-width="4" fill="none" stroke-linecap="round"/>
+        <!-- 眼睛（睁） -->
+        <g id="eyes-open">
+          <ellipse cx="116" cy="146" rx="13" ry="16" fill="#3d3129"/>
+          <ellipse cx="204" cy="146" rx="13" ry="16" fill="#3d3129"/>
+          <circle cx="121" cy="139" r="4.5" fill="#fff"/>
+          <circle cx="209" cy="139" r="4.5" fill="#fff"/>
+          <circle cx="112" cy="152" r="2.2" fill="#fff" opacity="0.85"/>
+          <circle cx="200" cy="152" r="2.2" fill="#fff" opacity="0.85"/>
+        </g>
+        <!-- 眼睛（闭） -->
+        <g id="eyes-closed" opacity="0">
+          <path d="M102 146 q14 10 28 0" stroke="#3d3129" stroke-width="4.5" fill="none" stroke-linecap="round"/>
+          <path d="M190 146 q14 10 28 0" stroke="#3d3129" stroke-width="4.5" fill="none" stroke-linecap="round"/>
+        </g>
+        <!-- 眼睛（开心 ^ ^） -->
+        <g id="eyes-happy" opacity="0">
+          <path d="M102 150 q14 -14 28 0" stroke="#3d3129" stroke-width="4.5" fill="none" stroke-linecap="round"/>
+          <path d="M190 150 q14 -14 28 0" stroke="#3d3129" stroke-width="4.5" fill="none" stroke-linecap="round"/>
+        </g>
+        <!-- 腮红 -->
+        <g id="cheek-l">
+          <ellipse cx="86" cy="176" rx="19" ry="12" fill="#f6c3cd" opacity="0.9"/>
+          <path d="M76 170 l4 10 M86 168 l4 12 M96 170 l4 10" stroke="#e58ea0" stroke-width="2.6" stroke-linecap="round"/>
+        </g>
+        <g id="cheek-r">
+          <ellipse cx="234" cy="176" rx="19" ry="12" fill="#f6c3cd" opacity="0.9"/>
+          <path d="M224 170 l4 10 M234 168 l4 12 M244 170 l4 10" stroke="#e58ea0" stroke-width="2.6" stroke-linecap="round"/>
+        </g>
+        <!-- 嘴 -->
+        <path id="mouth" d="M148 176 q6 7 12 0 q6 7 12 0" stroke="#6b5a4a" stroke-width="3.6" fill="none" stroke-linecap="round"/>
+        <ellipse id="mouth-open" cx="160" cy="182" rx="8" ry="10" fill="#a86a72" opacity="0"/>
+        <!-- 眼泪（委屈时） -->
+        <path id="tear" d="M104 162 q-7 12 0 17 q7 -5 0 -17" fill="#a9cdea" opacity="0"/>
+        <!-- 手臂 -->
+        <g id="arm-l"><ellipse cx="66" cy="216" rx="15" ry="26" fill="url(#bodyGrad)" stroke="#e7dfd2" stroke-width="2" transform="rotate(18 66 216)"/></g>
+        <g id="arm-r"><ellipse cx="254" cy="216" rx="15" ry="26" fill="url(#bodyGrad)" stroke="#e7dfd2" stroke-width="2" transform="rotate(-18 254 216)"/></g>
+      </g>
+
+      <!-- 小键盘（敲键盘时出现） -->
+      <g id="keyboard">
+        <rect x="78" y="252" width="164" height="46" rx="12" fill="url(#kbGrad)" stroke="#ddd3c2" stroke-width="2"/>
+        <g fill="#f4efe5" stroke="#e0d6c4">
+          <rect x="88" y="260" width="18" height="12" rx="3"/><rect x="110" y="260" width="18" height="12" rx="3"/><rect x="132" y="260" width="18" height="12" rx="3"/><rect x="154" y="260" width="18" height="12" rx="3"/><rect x="176" y="260" width="18" height="12" rx="3"/><rect x="198" y="260" width="18" height="12" rx="3"/>
+          <rect x="94" y="276" width="18" height="12" rx="3"/><rect x="116" y="276" width="18" height="12" rx="3"/><rect x="138" y="276" width="18" height="12" rx="3"/><rect x="160" y="276" width="18" height="12" rx="3"/><rect x="182" y="276" width="18" height="12" rx="3"/>
+          <rect x="124" y="290" width="72" height="6" rx="3" fill="#efe7d8"/>
+        </g>
+        <circle cx="228" cy="266" r="3.5" fill="#a8c8a2"/>
+      </g>
+
+      <!-- 思考问号 -->
+      <g id="think-mark" opacity="0">
+        <circle cx="252" cy="66" r="21" fill="#ffffff" stroke="#e7dfd2" stroke-width="2"/>
+        <text x="252" y="76" text-anchor="middle" font-size="26" font-weight="700" fill="#b08d6d" font-family="inherit">?</text>
+      </g>
+      <!-- 睡觉 Zzz -->
+      <g id="zzz" opacity="0" font-family="inherit" font-weight="700" fill="#a9b8cc">
+        <text class="z z1" x="238" y="96" font-size="20">z</text>
+        <text class="z z2" x="256" y="74" font-size="27">z</text>
+        <text class="z z3" x="278" y="48" font-size="35">Z</text>
+      </g>
+      <!-- 唱歌音符 -->
+      <g id="notes" opacity="0" fill="#c99bb0">
+        <path class="note n1" d="M66 120 v-26 l16 -5 v24 a8 6 0 1 1 -4 -5 v-13 l-8 2.5 V120 a8 6 0 1 1 -4 -5 Z"/>
+        <path class="note n2" d="M246 108 v-26 l16 -5 v24 a8 6 0 1 1 -4 -5 v-13 l-8 2.5 V108 a8 6 0 1 1 -4 -5 Z"/>
+        <path class="note n3" d="M228 150 v-22 l14 -4 v20 a7 5.5 0 1 1 -3.5 -4.5 v-11 l-7 2.2 V150 a7 5.5 0 1 1 -3.5 -4.5 Z"/>
+      </g>
+    </svg>
+    <div id="pomo-badge" hidden></div>
+  </div>
+
+  <!-- 小菜单 -->
+  <section id="menu" class="panel glass" hidden>
+    <header class="panel-head">
+      <div class="panel-title">
+        <span class="panel-name">吉伊</span>
+        <span class="panel-sub" id="menu-status">陪妈咪中…</span>
+      </div>
+      <svg class="mini-face" viewBox="0 0 100 100" aria-hidden="true">
+        <ellipse cx="26" cy="22" rx="9" ry="11" fill="#fff" stroke="#e7dfd2"/>
+        <ellipse cx="74" cy="22" rx="9" ry="11" fill="#fff" stroke="#e7dfd2"/>
+        <circle cx="50" cy="54" r="38" fill="#fff" stroke="#e7dfd2"/>
+        <circle cx="36" cy="52" r="5.5" fill="#3d3129"/><circle cx="64" cy="52" r="5.5" fill="#3d3129"/>
+        <circle cx="38" cy="50" r="1.8" fill="#fff"/><circle cx="66" cy="50" r="1.8" fill="#fff"/>
+        <ellipse cx="24" cy="66" rx="8" ry="5" fill="#f6c3cd"/><ellipse cx="76" cy="66" rx="8" ry="5" fill="#f6c3cd"/>
+        <path d="M44 66 q3 4 6 0 q3 4 6 0" stroke="#6b5a4a" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+      </svg>
+      <button class="icon-btn close-btn" data-close aria-label="关闭">
+        <svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+      </button>
+    </header>
+
+    <nav class="menu-grid">
+      <button class="menu-item" data-open="memo">
+        <svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M15 3v4h4M9 12h6M9 16h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        <span>备忘录</span><small id="memo-count"></small>
+      </button>
+      <button class="menu-item" data-open="pomo">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 9v4l3 2M9 2.5h6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        <span>番茄钟</span><small id="pomo-mini"></small>
+      </button>
+      <button class="menu-item" id="water-toggle">
+        <svg viewBox="0 0 24 24"><path d="M12 3c3.5 4.4 6 7.6 6 10.6A6 6 0 0 1 6 13.6C6 10.6 8.5 7.4 12 3Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+        <span>喝水提醒</span><small id="water-state"></small>
+      </button>
+      <button class="menu-item" data-open="settings">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+        <span>设置</span><small>大小 · 透明度</small>
+      </button>
+    </nav>
+
+    <div class="menu-section">
+      <div class="section-label">点播动作</div>
+      <div class="chip-row">
+        <button class="chip" data-act="sing">唱歌</button>
+        <button class="chip" data-act="hop">蹦蹦跳</button>
+        <button class="chip" data-act="typing">敲键盘</button>
+        <button class="chip" data-act="sleep">趴小窝</button>
+        <button class="chip" data-act="think">思考</button>
+        <button class="chip" data-act="celebrate">庆祝</button>
+      </div>
+    </div>
+
+    <div class="menu-section">
+      <div class="section-label">快捷打开</div>
+      <div class="chip-row" id="quick-links"></div>
+    </div>
+  </section>
+
+  <!-- 备忘录 -->
+  <section id="memo" class="panel glass" hidden>
+    <header class="panel-head">
+      <div class="panel-title"><span class="panel-name">备忘录</span><span class="panel-sub">吉伊帮妈咪记着…</span></div>
+      <button class="icon-btn" data-back aria-label="返回"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    </header>
+    <div class="memo-add">
+      <input id="memo-input" type="text" placeholder="写点什么…" maxlength="120" />
+      <button id="memo-add-btn" class="primary-btn">记下</button>
+    </div>
+    <ul id="memo-list"></ul>
+    <p class="panel-note" id="memo-empty">还空空的…妈咪写第一条吧</p>
+  </section>
+
+  <!-- 番茄钟 -->
+  <section id="pomo" class="panel glass" hidden>
+    <header class="panel-head">
+      <div class="panel-title"><span class="panel-name">番茄钟</span><span class="panel-sub">吉伊陪妈咪专注…</span></div>
+      <button class="icon-btn" data-back aria-label="返回"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    </header>
+    <div class="pomo-ring">
+      <svg viewBox="0 0 120 120">
+        <circle cx="60" cy="60" r="52" fill="none" stroke="rgba(120,105,85,.16)" stroke-width="7"/>
+        <circle id="pomo-arc" cx="60" cy="60" r="52" fill="none" stroke="#c99bb0" stroke-width="7" stroke-linecap="round" stroke-dasharray="326.7" stroke-dashoffset="0" transform="rotate(-90 60 60)"/>
+      </svg>
+      <div class="pomo-time" id="pomo-time">25:00</div>
+      <div class="pomo-phase" id="pomo-phase">准备好了吗…</div>
+    </div>
+    <div class="chip-row center">
+      <button class="chip" data-pomo-min="15">15 分</button>
+      <button class="chip" data-pomo-min="25">25 分</button>
+      <button class="chip" data-pomo-min="45">45 分</button>
+    </div>
+    <div class="row-btns">
+      <button id="pomo-start" class="primary-btn">开始专注</button>
+      <button id="pomo-reset" class="ghost-btn">重置</button>
+    </div>
+  </section>
+
+  <!-- 设置 -->
+  <section id="settings" class="panel glass" hidden>
+    <header class="panel-head">
+      <div class="panel-title"><span class="panel-name">设置</span><span class="panel-sub">把吉伊调成妈咪喜欢的样子</span></div>
+      <button class="icon-btn" data-back aria-label="返回"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    </header>
+    <div class="setting">
+      <label>桌宠大小 <span id="size-val"></span></label>
+      <input id="set-size" type="range" min="0.55" max="1.5" step="0.05" />
+    </div>
+    <div class="setting">
+      <label>透明度 <span id="opacity-val"></span></label>
+      <input id="set-opacity" type="range" min="0.35" max="1" step="0.05" />
+    </div>
+    <div class="setting">
+      <label>说话频率 <span id="speech-val"></span></label>
+      <input id="set-speech" type="range" min="0" max="2" step="1" />
+    </div>
+    <div class="setting row">
+      <label>始终置顶</label>
+      <button class="switch" id="set-top" role="switch" aria-checked="true"><span></span></button>
+    </div>
+    <div class="setting row">
+      <label>鼠标穿透 <small>开启后点不到吉伊，从菜单栏图标恢复</small></label>
+      <button class="switch" id="set-through" role="switch" aria-checked="false"><span></span></button>
+    </div>
+    <div class="setting">
+      <label>快捷链接</label>
+      <div id="link-editor"></div>
+    </div>
+    <p class="panel-note">开机自启：系统设置 → 通用 → 登录项，把「吉伊桌宠」加进去就可以啦。</p>
+    <div class="row-btns">
+      <button id="reset-pos" class="ghost-btn">回到右下角</button>
+      <button id="quit-btn" class="ghost-btn danger">退出桌宠</button>
+    </div>
+  </section>
+</div>
+<script src="main.js"></script>
+</body>
+</html>
