@@ -9,7 +9,8 @@
 <link rel="preload" as="image" href="assets/pose-typing-a.png" />
 <link rel="preload" as="image" href="assets/pose-typing-b.png" />
 <link rel="preload" as="image" href="assets/pose-sleep.png" />
-<link rel="preload" as="image" href="assets/pose-hop.png" />
+<link rel="preload" as="image" href="assets/pose-hop-a.png" />
+<link rel="preload" as="image" href="assets/pose-hop-b.png" />
 <link rel="preload" as="image" href="assets/pose-sing.png" />
 <link rel="preload" as="image" href="assets/pose-think.png" />
 <link rel="preload" as="image" href="assets/pose-sad.png" />
@@ -24,6 +25,7 @@
     <div id="ground-shadow"></div>
     <div id="pet-wrap">
       <img id="pet-img" src="assets/pose-idle.png" alt="吉伊" draggable="false" />
+      <div id="pet-outfit" aria-hidden="true"></div>
       <div id="tears" aria-hidden="true"><i class="tear t1"></i><i class="tear t2"></i><i class="tear t3"></i><i class="tear t4"></i></div>
     </div>
     <div id="think-marks" aria-hidden="true"><span class="q q1">?</span><span class="q q2">?</span><span class="q q3">?</span><span class="q q4">?</span></div>
@@ -56,15 +58,15 @@
     <nav class="menu-grid">
       <button class="menu-item" data-open="memo">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5z"/><path d="M5 19.5V4.5M19 18v3H6.5"/><path d="M9 8h6M9 11.5h4"/></svg>
-        <i class="card-arrow">›</i><span>备忘录</span><small id="memo-count"></small>
+        <i class="card-arrow">›</i><span>日记本</span><small id="memo-count"></small>
       </button>
       <button class="menu-item" data-open="pomo">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7c.6-1.8 2-3 3.8-3.2C15.6 5.6 14.3 7 12.6 7.4M12 7c-.6-1.8-2-3-3.8-3.2.2 1.8 1.5 3.2 3.2 3.6"/><path d="M12 7.2c4.6 0 7.5 2.8 7.5 6.6 0 4.1-3.3 7.2-7.5 7.2s-7.5-3.1-7.5-7.2C4.5 10 7.4 7.2 12 7.2z"/><path d="M12 11v3l2.2 1.4"/></svg>
-        <i class="card-arrow">›</i><span>番茄钟</span><small id="pomo-mini"></small>
+        <i class="card-arrow">›</i><span>时钟</span><small id="pomo-mini"></small>
       </button>
-      <button class="menu-item" id="water-toggle">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.2c3.4 4.2 5.8 7.3 5.8 10.3a5.8 5.8 0 1 1-11.6 0C6.2 10.5 8.6 7.4 12 3.2z"/><path d="M9.2 13.6a2.9 2.9 0 0 0 2 3.4"/></svg>
-        <i class="card-arrow">›</i><span>喝水提醒</span><small id="water-state"></small>
+      <button class="menu-item" data-open="feed">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5h16a8 8 0 0 1-16 0z"/><path d="M8.5 8.2c0-1.6 1.2-1.8 1.2-3.2M13 8.2c0-1.6 1.2-1.8 1.2-3.2"/><path d="M6 20.5h12"/></svg>
+        <i class="card-arrow">›</i><span>小游戏</span><small id="feed-mini"></small>
       </button>
       <button class="menu-item" data-open="settings">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 7h9M17.5 7H20M4 12h3M11.5 12H20M4 17h11M19.5 17H20"/><circle cx="15.2" cy="7" r="2.1"/><circle cx="9.2" cy="12" r="2.1"/><circle cx="17.2" cy="17" r="2.1"/></svg>
@@ -88,48 +90,191 @@
       <div class="section-label">快捷打开</div>
       <div class="chip-row" id="quick-links"></div>
     </div>
-    <div class="panel-foot"><span></span><em>吉伊陪妈咪上学啦</em><span></span></div>
   </section>
 
   <!-- 备忘录（日记本） -->
   <section id="memo" class="panel" hidden>
     <header class="panel-head">
-      <div class="panel-title"><span class="panel-name">备忘录</span><span class="panel-sub">吉伊的日记本…</span></div>
+      <div class="panel-title"><span class="panel-name">日记本</span><span class="panel-sub">吉伊的日记本…</span></div>
       <img class="mini-face small" src="assets/chiikawa-face.png" alt="" draggable="false" />
       <button class="icon-btn" data-back aria-label="返回"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     </header>
     <div class="diary-page">
       <div class="diary-date" id="diary-today"></div>
       <textarea id="memo-input" rows="3" placeholder="今天想记点什么…" maxlength="500"></textarea>
-      <div class="diary-actions"><span class="diary-hint">写下会自动记时间</span><button id="memo-add-btn" class="primary-btn">记下</button></div>
+      <div class="diary-actions"><button id="memo-add-btn" class="primary-btn">记下</button></div>
     </div>
     <ul id="memo-list"></ul>
     <p class="panel-note" id="memo-empty">还空空的…妈咪写第一页吧</p>
   </section>
 
-  <!-- 番茄钟 -->
+  <!-- 时钟：番茄 / 计时 / 定时 + 喝水提醒 -->
   <section id="pomo" class="panel" hidden>
     <header class="panel-head">
-      <div class="panel-title"><span class="panel-name">番茄钟</span><span class="panel-sub">吉伊陪妈咪专注…</span></div>
+      <div class="panel-title"><span class="panel-name">时钟</span><span class="panel-sub">吉伊陪妈咪看时间…</span></div>
       <img class="mini-face small" src="assets/chiikawa-face.png" alt="" draggable="false" />
       <button class="icon-btn" data-back aria-label="返回"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     </header>
+    <div class="chip-row center clock-tabs">
+      <button class="chip sel" data-clock-mode="pomo">番茄</button>
+      <button class="chip" data-clock-mode="stopwatch">计时</button>
+      <button class="chip" data-clock-mode="timer">定时</button>
+    </div>
     <div class="pomo-ring">
       <svg viewBox="0 0 120 120">
-        <circle cx="60" cy="60" r="52" fill="none" stroke="#f3e3e8" stroke-width="7"/>
-        <circle id="pomo-arc" cx="60" cy="60" r="52" fill="none" stroke="#e5a3b8" stroke-width="7" stroke-linecap="round" stroke-dasharray="326.7" stroke-dashoffset="0" transform="rotate(-90 60 60)"/>
+        <defs>
+          <linearGradient id="ring-grad" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#f2b8c9"/><stop offset="55%" stop-color="#e58fab"/><stop offset="100%" stop-color="#d98aa1"/>
+          </linearGradient>
+        </defs>
+        <circle class="ring-ticks" cx="60" cy="60" r="56.5" fill="none" stroke="#ecd3db" stroke-width="4" stroke-dasharray="1.6 4.32"/>
+        <circle cx="60" cy="60" r="50" fill="none" stroke="#f6e6eb" stroke-width="7.5"/>
+        <circle id="pomo-arc" cx="60" cy="60" r="50" fill="none" stroke="url(#ring-grad)" stroke-width="7.5" stroke-linecap="round" stroke-dasharray="314.2" stroke-dashoffset="0" transform="rotate(-90 60 60)"/>
       </svg>
+      <span class="clock-num n12">12</span><span class="clock-num n3">3</span><span class="clock-num n6">6</span><span class="clock-num n9">9</span><div class="ring-leaf" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 20v-7"/><path d="M12 13c.4-3.4 2.6-5.4 6.2-5.6-.2 3.6-2 5.8-5.2 6.1M12 13c-.4-3.4-2.6-5.4-6.2-5.6.2 3.6 2 5.8 5.2 6.1"/></svg></div>
       <div class="pomo-time" id="pomo-time">25:00</div>
       <div class="pomo-phase" id="pomo-phase">准备好了吗…</div>
     </div>
-    <div class="chip-row center">
+    <div id="clock-presets" class="chip-row center">
       <button class="chip" data-pomo-min="15">15 分</button>
-      <button class="chip" data-pomo-min="25">25 分</button>
+      <button class="chip sel" data-pomo-min="25">25 分</button>
       <button class="chip" data-pomo-min="45">45 分</button>
+    </div>
+    <div class="clock-custom" id="clock-custom">
+      <label><span id="custom-label">专注</span><input id="custom-min" type="number" min="1" max="180" step="1" value="25" /> 分钟</label>
+      <label id="rest-wrap"><span>休息</span><input id="rest-min" type="number" min="1" max="60" step="1" value="5" /> 分钟</label>
     </div>
     <div class="row-btns">
       <button id="pomo-start" class="primary-btn">开始专注</button>
       <button id="pomo-reset" class="ghost-btn">重置</button>
+    </div>
+    <div class="menu-section water-box">
+      <div class="section-label">喝水提醒</div>
+      <div class="water-row">
+        <span class="water-desc" id="water-state">关着</span>
+        <label class="water-every">每 <input id="water-min" type="number" min="5" max="240" step="5" value="45" /> 分钟</label>
+        <button class="switch" id="water-toggle" role="switch" aria-checked="false" aria-label="喝水提醒开关"><span></span></button>
+      </div>
+      <div class="row-btns water-btns"><button id="water-drank" class="ghost-btn">喝啦，打卡</button></div>
+    </div>
+  </section>
+
+  <!-- 吉伊小游戏 -->
+  <section id="feed" class="panel game-panel" hidden>
+    <header class="panel-head game-head">
+      <div class="panel-title"><span class="panel-name">吉伊的小家</span><span class="panel-sub">喂食 · 陪玩 · 聊天 · 装饰</span></div>
+      <div class="coin-pill" title="金币"><i></i><b id="coin-count">0</b></div>
+      <button class="icon-btn" data-back aria-label="返回"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    </header>
+
+    <div class="game-view" id="game-main">
+      <div class="room" id="room">
+        <div class="room-wallpaper" aria-hidden="true"></div>
+        <div class="room-window" aria-hidden="true"><i></i><span class="curtain left"></span><span class="curtain right"></span></div>
+        <div class="room-poster" aria-hidden="true"><span>♪</span></div>
+        <div class="room-shelf" aria-hidden="true"><span class="book b1"></span><span class="book b2"></span><span class="book b3"></span><span class="tiny-plant"></span></div>
+        <div class="room-lamp" aria-hidden="true"><i></i></div>
+        <div class="room-bed" aria-hidden="true"><span></span></div>
+        <div class="room-rug" aria-hidden="true"></div>
+        <div id="room-decor" aria-hidden="true"></div>
+        <button class="mess mess-books" data-tidy="books" aria-label="整理书本"><i></i><i></i><i></i></button>
+        <button class="mess mess-toy" data-tidy="toy" aria-label="整理玩具"><i></i></button>
+        <div class="feed-hearts" id="feed-hearts" aria-hidden="true"></div>
+        <div class="feed-pet-wrap" id="feed-pet-wrap">
+          <img id="feed-pet" src="assets/pose-idle.png" alt="吉伊" draggable="false" />
+          <div id="feed-outfit" aria-hidden="true"></div>
+          <div id="chew-cheeks" aria-hidden="true"><i></i><i></i></div>
+        </div>
+        <div class="play-ball" id="play-ball" hidden aria-hidden="true"></div>
+        <div class="feed-bubble" id="feed-bubble" hidden></div>
+        <button class="room-zoom-btn" data-game-view="home">看小家</button>
+      </div>
+
+      <div class="feed-stats">
+        <span>亲密度 <b id="feed-love">0</b><small id="love-level"></small></span>
+        <span class="satiety"><i>饱腹</i><span class="satiety-bar"><span id="satiety-fill"></span></span></span>
+      </div>
+
+      <nav class="game-actions">
+        <button data-game-action="feed"><span class="ga-icon ga-feed"></span>喂食</button>
+        <button data-game-action="play"><span class="ga-icon ga-play"></span>陪玩</button>
+        <button data-game-view="chat"><span class="ga-icon ga-chat"></span>聊天</button>
+        <button data-game-view="shop"><span class="ga-icon ga-shop"></span>商城</button>
+        <button data-game-view="wardrobe"><span class="ga-icon ga-wardrobe"></span>衣柜</button>
+        <button data-game-view="home"><span class="ga-icon ga-home"></span>小家</button>
+      </nav>
+
+      <div class="menu-section drawer" id="food-drawer" hidden>
+        <div class="section-label">选一份给吉伊</div>
+        <div class="food-grid" id="food-grid"></div>
+      </div>
+      <div class="menu-section drawer" id="play-drawer" hidden>
+        <div class="section-label">陪吉伊玩</div>
+        <div class="play-row">
+          <button data-play="ball">滚小球</button>
+          <button data-play="music">听唱歌</button>
+          <button data-play="peek">躲猫猫</button>
+          <button data-play="pat">摸摸头</button>
+        </div>
+      </div>
+
+      <div class="menu-section tasks-box">
+        <div class="section-label">今日五件小事 <em id="task-progress"></em></div>
+        <ul class="task-list" id="task-list"></ul>
+      </div>
+    </div>
+
+    <div class="game-view" id="game-shop" hidden>
+      <div class="sub-head"><button class="back-chip" data-game-view="main">‹ 小家</button><b>商城</b><span>点商品就可以买</span></div>
+      <div class="chip-row center shop-tabs">
+        <button class="chip sel" data-shop-cat="food">吃的</button>
+        <button class="chip" data-shop-cat="furniture">家具</button>
+        <button class="chip" data-shop-cat="clothes">衣服</button>
+      </div>
+      <div class="shop-grid" id="shop-grid"></div>
+      <p class="panel-note" id="shop-note"></p>
+    </div>
+
+    <div class="game-view" id="game-home" hidden>
+      <div class="sub-head"><button class="back-chip" data-game-view="main">‹ 小家</button><b>完整的家</b><span>点家具放大看</span></div>
+      <div class="home-scene" id="home-scene">
+        <div class="room-wallpaper"></div>
+        <div class="room-window"><i></i><span class="curtain left"></span><span class="curtain right"></span></div>
+        <div class="room-poster"><span>♪</span></div>
+        <div class="room-shelf"><span class="book b1"></span><span class="book b2"></span><span class="book b3"></span><span class="tiny-plant"></span></div>
+        <div class="room-lamp"><i></i></div>
+        <div class="room-bed"><span></span></div>
+        <div class="room-rug"></div>
+        <div id="home-decor"></div>
+        <button class="mess mess-books" data-tidy="books" aria-label="整理书本"><i></i><i></i><i></i></button>
+        <button class="mess mess-toy" data-tidy="toy" aria-label="整理玩具"><i></i></button>
+      </div>
+      <div class="detail-card" id="home-detail"><b>吉伊的房间</b><span>书和玩具没收好时，点一点就能整理。买来的家具会出现在这里，点它可以放大查看、摆上或收起。</span></div>
+      <div class="owned-row" id="owned-furniture"></div>
+    </div>
+
+    <div class="game-view" id="game-wardrobe" hidden>
+      <div class="sub-head"><button class="back-chip" data-game-view="main">‹ 小家</button><b>衣柜</b><span>点衣服拿起来看</span></div>
+      <div class="wardrobe-scene">
+        <div class="wardrobe-rail"></div>
+        <div class="wardrobe-grid" id="wardrobe-grid"></div>
+      </div>
+      <div class="detail-card" id="clothes-detail"><b>衣柜</b><span>点一件衣服拿起来看看，再决定要不要给吉伊穿上。</span></div>
+    </div>
+
+    <div class="game-view" id="game-chat" hidden>
+      <div class="sub-head"><button class="back-chip" data-game-view="main">‹ 小家</button><b>和吉伊聊天</b><span>摸摸也会亲近一点</span></div>
+      <div class="chat-log" id="chat-log"></div>
+      <div class="chat-quick">
+        <button data-chat-quick="今天累不累呀">今天累不累</button>
+        <button data-chat-quick="想吃什么">想吃什么</button>
+        <button data-chat-quick="唱首歌吧">唱首歌吧</button>
+        <button id="chat-pat">摸摸头</button>
+      </div>
+      <form class="chat-form" id="chat-form">
+        <input id="chat-input" maxlength="80" placeholder="跟吉伊说点什么…" autocomplete="off" />
+        <button type="submit">发送</button>
+      </form>
     </div>
   </section>
 
@@ -151,6 +296,10 @@
     <div class="setting">
       <label>说话频率 <span id="speech-val"></span></label>
       <input id="set-speech" type="range" min="0" max="2" step="1" />
+    </div>
+    <div class="setting row">
+      <label>可爱音效</label>
+      <button class="switch" id="set-sound" role="switch" aria-checked="true"><span></span></button>
     </div>
     <div class="setting row">
       <label>始终置顶</label>
