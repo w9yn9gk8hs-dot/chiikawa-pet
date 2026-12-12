@@ -17,7 +17,7 @@
     box-shadow:0 3px 10px rgba(90,72,58,.08);transition:all .15s}
   .bar button:hover{border-color:#f2a7bb;background:#fdeef2;color:#e58ea0;transform:translateY(-1px)}
   .bar button:active{transform:scale(.95)}
-  .desktop{position:relative;width:min(880px,96vw);height:880px;max-height:86vh;border-radius:24px;overflow:hidden;
+  .desktop{position:relative;width:min(880px,96vw);height:720px;max-height:86vh;border-radius:24px;overflow:hidden;
     background:
       radial-gradient(560px 300px at 18% 12%,rgba(255,255,255,.75),transparent 60%),
       radial-gradient(520px 340px at 86% 82%,rgba(246,195,205,.5),transparent 62%),
@@ -28,7 +28,7 @@
     border-bottom:1px solid rgba(255,255,255,.7)}
   .desktop::after{content:"模拟桌面 · 吉伊会趴在右下角";position:absolute;top:7px;left:16px;
     font-size:12px;color:#8a7d70;letter-spacing:.08em}
-  iframe{position:absolute;right:8px;bottom:0;width:440px;height:860px;max-height:calc(100% - 30px);
+  iframe{position:absolute;right:8px;bottom:0;width:360px;height:640px;max-height:calc(100% - 30px);
     border:none;background:transparent}
   .tips{max-width:760px;margin-top:18px;background:rgba(255,255,255,.78);border:1.5px solid #f1e6dc;
     border-radius:18px;padding:14px 20px;font-size:13px;line-height:1.9;color:#6b5d50}
@@ -37,7 +37,7 @@
 </head>
 <body>
   <h1>吉伊桌宠 · 预览</h1>
-  <p class="sub">这是浏览器演示版，和装到 Mac 上的桌宠是同一套界面。<br/>点一点吉伊打开菜单，或者用下面的按钮点播动作。</p>
+  <p class="sub">这是浏览器演示版，和装到 Mac 上的桌宠是同一套界面。<br/>点一点吉伊打开菜单，按住吉伊可以拖动，或者用下面的按钮点播动作。它也会自己蹦蹦跳跳、唱歌、趴窝。</p>
   <div class="bar" id="bar">
     <button data-act="typing">敲键盘</button>
     <button data-act="sleep">趴小窝睡觉</button>
