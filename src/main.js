@@ -24,15 +24,19 @@ const store = {
 };
 
 const DEFAULT_LINKS = [
-  { name: "DSH", url: "http://127.0.0.1:3080/" },
-  { name: "酒馆", url: "http://127.0.0.1:8000/" },
-  { name: "VEIL", url: "http://127.0.0.1:8787/" },
-  { name: "记账", url: "http://127.0.0.1:8001/" }
+  { name: "酒馆", path: "~/SillyTavern" },
+  { name: "VEIL", path: "~/VEIL" },
+  { name: "记账", path: "~/Library/Mobile Documents/com~apple~CloudDocs/记账" }
 ];
 const settings = Object.assign(
   { size: 1, opacity: 1, speech: 1, alwaysTop: true, water: false, links: DEFAULT_LINKS },
   store.get("settings", {})
 );
+/* 旧版快捷链接迁移：删 DSH，网址换成本地应用/文件夹路径（设置里可改） */
+settings.links = DEFAULT_LINKS.map((d) => {
+  const old = (settings.links || []).find((l) => l.name === d.name);
+  return { name: d.name, path: old && old.path ? old.path : d.path };
+});
 function saveSettings() { store.set("settings", settings); }
 
 /* ---------------- 台词库（吉伊语气：软软短短，跟着状态走） ---------------- */
@@ -62,13 +66,6 @@ const LINES = {
     "嗯…嗯…想一想…",
     "呜…有点难…",
     "那个…马上就想到了…"
-  ],
-  celebrate: [
-    "啊…！好了…？",
-    "嗯！！做到了做到了",
-    "妈咪好棒…！",
-    "呜哇…成功了…",
-    "那个…吉伊也开心…！"
   ],
   sad: [
     "呜…出错了…",
@@ -146,36 +143,53 @@ let stateTimer = null;      // 临时状态回到 idle
 let idleSince = Date.now(); // 最近一次活动
 let lastKeyAt = 0;
 let manualUntil = 0;        // 点播动作的保护期
+let sleepEnteredAt = 0;
 
 const STATUS_TEXT = {
   idle: "陪妈咪中…", typing: "跟妈咪一起敲…", sleep: "在小窝里睡着了…",
   hop: "蹦蹦跳跳中…", sing: "小声唱歌中…", think: "思考中…",
-  celebrate: "庆祝中…！", sad: "有点委屈…"
+sad: "有点委屈…"
 };
 
 /* 动作帧姿势图：按状态切换（统一画布、底部对齐） */
 const POSES = {
-  idle: "assets/pose-idle.png", typing: "assets/pose-typing.png",
+  idle: "assets/pose-idle.png", typing: "assets/pose-typing-a.png",
   sleep: "assets/pose-sleep.png", hop: "assets/pose-hop.png",
   sing: "assets/pose-sing.png", think: "assets/pose-think.png",
-  celebrate: "assets/pose-celebrate.png", sad: "assets/pose-sad.png"
+  sad: "assets/pose-sad.png"
 };
-Object.values(POSES).forEach((src) => { const i = new Image(); i.src = src; });
+const TYPING_FRAMES = ["assets/pose-typing-a.png", "assets/pose-typing-b.png"];
+[...Object.values(POSES), ...TYPING_FRAMES].forEach((src) => { const i = new Image(); i.src = src; });
 const petImg = $("#pet-img");
-let pokePoseTimer = null;
+let typingFrameTimer = null;
+let typingFrameIdx = 0;
 function showPose(name) {
   const src = POSES[name] || POSES.idle;
   if (!petImg.src.endsWith(src)) petImg.src = src;
+}
+function startTypingFrames() {
+  stopTypingFrames();
+  typingFrameIdx = 0;
+  petImg.src = TYPING_FRAMES[0];
+  typingFrameTimer = setInterval(() => {
+    typingFrameIdx = 1 - typingFrameIdx;
+    petImg.src = TYPING_FRAMES[typingFrameIdx];
+  }, 180);
+}
+function stopTypingFrames() {
+  if (typingFrameTimer) clearInterval(typingFrameTimer);
+  typingFrameTimer = null;
 }
 
 function setState(next, opts) {
   opts = opts || {};
   state = next;
   app.dataset.state = next;
-  clearTimeout(pokePoseTimer);
-  showPose(next);
+  if (next === "sleep") sleepEnteredAt = Date.now();
+  if (next === "typing") startTypingFrames();
+  else { stopTypingFrames(); showPose(next); }
   $("#menu-status").textContent = STATUS_TEXT[next] || "陪妈咪中…";
-  if (opts.say !== false) sayKind(next === "celebrate" ? "celebrate" : next);
+  if (opts.say !== false) sayKind(next);
   clearTimeout(stateTimer);
   if (opts.duration) {
     stateTimer = setTimeout(() => { pokeActivity(); setState("idle", { say: false }); }, opts.duration);
@@ -212,12 +226,12 @@ setInterval(() => {
     setState("sleep");
     return;
   }
-  if (state === "sleep" && now - idleSince < 100000) setState("idle", { say: false });
+  if (state === "sleep" && now > manualUntil && now - idleSince < 100000 && idleSince > sleepEnteredAt + 1000) setState("idle", { say: false });
   // 随机小动作
   if (state === "idle" && now > nextRandomAt && now > manualUntil && !panelOpen) {
     nextRandomAt = now + 18000 + Math.random() * 17000;
     const act = ["hop", "hop", "sing", "sing", "think", "sleep"][Math.floor(Math.random() * 6)];
-    const dur = act === "sleep" ? 14000 : 5500 + Math.random() * 2000;
+    const dur = act === "sleep" ? 22000 : 5500 + Math.random() * 2000;
     manualUntil = now + dur;
     setState(act, { duration: dur });
     return;
@@ -229,33 +243,6 @@ setInterval(() => {
   }
 }, 1000);
 
-/* ---------------- 粒子（爱心/星星/音符） ---------------- */
-const HEART = "M12 21s-7.5-4.9-10-9.3C.4 8.6 2.3 5 5.7 5c2 0 3.4 1.1 4.3 2.4h4C15 6.1 16.4 5 18.4 5c3.4 0 5.3 3.6 3.7 6.7C19.5 16.1 12 21 12 21Z";
-const STAR = "M12 2l2.9 6.3 6.9.8-5.1 4.7 1.4 6.8L12 17.3 5.9 20.6l1.4-6.8L2.2 9.1l6.9-.8Z";
-function burst(kind, count) {
-  const box = $("#particles");
-  const colors = kind === "heart" ? ["#f2a7bb", "#e58ea0", "#f6c3cd"] : ["#f0cf8e", "#e8b96f", "#f6e0ae"];
-  for (let i = 0; i < (count || 7); i++) {
-    const el = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    el.setAttribute("viewBox", "0 0 24 24");
-    el.classList.add("particle");
-    const size = 14 + Math.random() * 14;
-    el.style.width = size + "px";
-    el.style.height = size + "px";
-    el.style.left = 42 + Math.random() * 16 + "%";
-    el.style.top = 34 + Math.random() * 14 + "%";
-    el.style.setProperty("--dx", (Math.random() * 110 - 55) + "px");
-    el.style.setProperty("--rot", (Math.random() * 70 - 35) + "deg");
-    el.style.animationDelay = Math.random() * 0.22 + "s";
-    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-    path.setAttribute("d", kind === "heart" ? HEART : STAR);
-    path.setAttribute("fill", colors[i % colors.length]);
-    el.appendChild(path);
-    box.appendChild(el);
-    setTimeout(() => el.remove(), 1600);
-  }
-}
-
 /* ---------------- 点击 / 拖动（提起晃动，松手落下弹一下，位置记住） ---------------- */
 let downAt = null;
 let dropFallback = null;
@@ -265,7 +252,6 @@ function endDrag() {
   stage.classList.remove("dropped");
   void stage.offsetWidth;
   stage.classList.add("dropped");
-  burst("heart", 4);
   say("啊…！放下啦…", 1800);
   setTimeout(() => stage.classList.remove("dropped"), 600);
 }
@@ -306,16 +292,12 @@ window.addEventListener("mouseup", () => {
   stage.classList.remove("poked");
   void stage.offsetWidth;
   stage.classList.add("poked");
-  burst("heart", 6);
   if (state === "sleep") {
     setState("idle", { say: false });
     say("嗯…妈咪叫吉伊了…？");
   } else {
     sayKind("poke");
   }
-  showPose("celebrate");
-  clearTimeout(pokePoseTimer);
-  pokePoseTimer = setTimeout(() => showPose(state), 950);
   togglePanel("menu");
 });
 
@@ -341,7 +323,7 @@ document.querySelectorAll("[data-act]").forEach((b) =>
   b.addEventListener("click", () => {
     pokeActivity();
     const act = b.dataset.act;
-    manualUntil = Date.now() + 9000;
+    manualUntil = Date.now() + (act === "sleep" ? 26000 : 9000);
     if (act === "typing") {
       setState("typing");
       let n = 0;
@@ -349,11 +331,8 @@ document.querySelectorAll("[data-act]").forEach((b) =>
         onKeyActivity();
         if (++n > 14) clearInterval(iv);
       }, 380);
-    } else if (act === "celebrate") {
-      setState("celebrate", { duration: 5000 });
-      burst("star", 10);
     } else {
-      setState(act, { duration: act === "sleep" ? 20000 : 8000 });
+      setState(act, { duration: act === "sleep" ? 25000 : 8000 });
     }
     showPanel(null);
   }));
@@ -366,48 +345,60 @@ function renderQuickLinks() {
     const btn = document.createElement("button");
     btn.className = "chip";
     btn.textContent = link.name;
-    btn.addEventListener("click", () => openUrl(link.url));
+    btn.addEventListener("click", () => openApp(link));
     box.appendChild(btn);
   });
 }
-function openUrl(url) {
-  if (!url) { say("那个…链接还没填呢…"); return; }
-  if (invoke) invoke("open_url", { url }).catch(() => say("呜…打不开…"));
-  else window.open(url, "_blank");
-  say("嗯…打开啦");
+function openApp(link) {
+  if (!link.path) { say("那个…路径还没填呢…"); return; }
+  if (invoke) {
+    invoke("open_app", { path: link.path })
+      .then(() => say("嗯…打开" + link.name + "啦"))
+      .catch(() => say("呜…打不开，去设置里看看路径…"));
+  } else {
+    say("那个…预览里打不开应用哦");
+  }
 }
 
 /* ---------------- 备忘录 ---------------- */
 let memos = store.get("memos", []);
+function fmtDiaryDate(ts) {
+  const d = new Date(ts);
+  const wk = "日一二三四五六"[d.getDay()];
+  return d.getFullYear() + " 年 " + (d.getMonth() + 1) + " 月 " + d.getDate() + " 日 · 星期" + wk;
+}
+function fmtDiaryTime(ts) {
+  const d = new Date(ts);
+  return String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+}
 function renderMemos() {
+  $("#diary-today").textContent = fmtDiaryDate(Date.now());
   const list = $("#memo-list");
   list.innerHTML = "";
   $("#memo-empty").hidden = memos.length > 0;
-  $("#memo-count").textContent = memos.length ? memos.filter((m) => !m.done).length + " 条没做完" : "空空的";
+  $("#memo-count").textContent = memos.length ? memos.length + " 篇" : "空空的";
   memos.forEach((memo, i) => {
     const li = document.createElement("li");
-    if (memo.done) li.className = "done";
-    const check = document.createElement("button");
-    check.className = "memo-check";
-    check.textContent = memo.done ? "✓" : "";
-    check.addEventListener("click", () => {
-      memo.done = !memo.done;
-      store.set("memos", memos);
-      renderMemos();
-      if (memo.done) say("嗯！完成一条…");
-    });
-    const txt = document.createElement("span");
-    txt.className = "txt";
-    txt.textContent = memo.text;
+    li.className = "diary-entry";
+    const head = document.createElement("div");
+    head.className = "diary-entry-head";
+    const when = document.createElement("span");
+    when.className = "diary-when";
+    when.textContent = fmtDiaryDate(memo.at || Date.now()) + "  " + fmtDiaryTime(memo.at || Date.now());
     const del = document.createElement("button");
     del.className = "memo-del";
     del.textContent = "×";
+    del.title = "删掉这一页";
     del.addEventListener("click", () => {
       memos.splice(i, 1);
       store.set("memos", memos);
       renderMemos();
     });
-    li.append(check, txt, del);
+    head.append(when, del);
+    const txt = document.createElement("p");
+    txt.className = "txt";
+    txt.textContent = memo.text;
+    li.append(head, txt);
     list.appendChild(li);
   });
 }
@@ -415,16 +406,16 @@ function addMemo() {
   const input = $("#memo-input");
   const text = input.value.trim();
   if (!text) return;
-  memos.unshift({ text, done: false, at: Date.now() });
+  memos.unshift({ text, at: Date.now() });
   store.set("memos", memos);
   input.value = "";
   renderMemos();
-  say("嗯…记下啦");
+  say("嗯…记在日记里啦");
 }
 $("#memo-add-btn").addEventListener("click", addMemo);
 $("#memo-input").addEventListener("keydown", (e) => {
   e.stopPropagation();
-  if (e.key === "Enter") addMemo();
+  if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) addMemo();
 });
 
 /* ---------------- 番茄钟 ---------------- */
@@ -455,8 +446,7 @@ function pomoTick() {
     if (pomo.phase === "focus") {
       pomo.phase = "rest";
       pomo.total = pomo.left = 5 * 60;
-      setState("celebrate", { duration: 5000, say: false });
-      burst("star", 10);
+      setState("hop", { duration: 5000, say: false });
       sayKind("pomoDone", 5000);
     } else {
       pomo.phase = "focus";
@@ -511,8 +501,7 @@ function armWater() {
   waterTimer = setInterval(() => {
     if (state !== "sleep") {
       sayKind("water", 6000);
-      burst("heart", 4);
-    }
+        }
   }, 45 * 60 * 1000);
 }
 $("#water-toggle").addEventListener("click", () => {
@@ -564,14 +553,14 @@ function renderLinkEditor() {
     name.className = "lname";
     name.textContent = link.name;
     const input = document.createElement("input");
-    input.value = link.url;
-    input.placeholder = "http://…";
+    input.value = link.path;
+    input.placeholder = "~/… 应用或文件夹路径";
     input.addEventListener("keydown", (e) => e.stopPropagation());
     input.addEventListener("change", () => {
-      settings.links[i].url = input.value.trim();
+      settings.links[i].path = input.value.trim();
       saveSettings();
       renderQuickLinks();
-      say("嗯…链接改好啦");
+      say("嗯…路径改好啦");
     });
     row.append(name, input);
     box.appendChild(row);
@@ -631,10 +620,6 @@ window.addEventListener("message", (e) => {
   if (d.action === "typing") {
     let n = 0;
     const iv = setInterval(() => { onKeyActivity(); if (++n > 16) clearInterval(iv); }, 340);
-  } else if (d.action === "celebrate") {
-    manualUntil = Date.now() + 6000;
-    setState("celebrate", { duration: 5000 });
-    burst("star", 10);
   } else if (d.action === "sad") {
     manualUntil = Date.now() + 6000;
     setState("sad", { duration: 5000 });
@@ -642,7 +627,7 @@ window.addEventListener("message", (e) => {
     togglePanel("menu");
   } else if (["idle", "sleep", "hop", "sing", "think"].includes(d.action)) {
     manualUntil = Date.now() + 12000;
-    setState(d.action, { duration: d.action === "idle" ? 0 : 10000 });
+    setState(d.action, { duration: d.action === "idle" ? 0 : d.action === "sleep" ? 25000 : 10000 });
   }
 });
 
