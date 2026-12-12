@@ -131,9 +131,7 @@
         <circle cx="60" cy="60" r="50" fill="none" stroke="#f6e6eb" stroke-width="7.5"/>
         <circle id="pomo-arc" cx="60" cy="60" r="50" fill="none" stroke="url(#ring-grad)" stroke-width="7.5" stroke-linecap="round" stroke-dasharray="314.2" stroke-dashoffset="0" transform="rotate(-90 60 60)"/>
       </svg>
-      <span class="clock-num n12">12</span><span class="clock-num n3">3</span><span class="clock-num n6">6</span><span class="clock-num n9">9</span><div class="ring-leaf" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M12 20v-7"/><path d="M12 13c.4-3.4 2.6-5.4 6.2-5.6-.2 3.6-2 5.8-5.2 6.1M12 13c-.4-3.4-2.6-5.4-6.2-5.6.2 3.6 2 5.8 5.2 6.1"/></svg></div>
-      <div class="pomo-time" id="pomo-time">25:00</div>
-      <div class="pomo-phase" id="pomo-phase">准备好了吗…</div>
+            <div class="pomo-time" id="pomo-time">25:00</div>
     </div>
     <div id="clock-presets" class="chip-row center">
       <button class="chip" data-pomo-min="15">15 分</button>
@@ -162,7 +160,7 @@
   <!-- 吉伊小游戏 -->
   <section id="feed" class="panel game-panel" hidden>
     <header class="panel-head game-head">
-      <div class="panel-title"><span class="panel-name">吉伊的小家</span><span class="panel-sub">喂食 · 陪玩 · 聊天 · 装饰</span></div>
+      <div class="panel-title"><span class="panel-name">吉伊的小家</span></div>
       <div class="coin-pill" title="金币"><i></i><b id="coin-count">0</b></div>
       <button class="icon-btn" data-back aria-label="返回"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     </header>
@@ -202,6 +200,7 @@
         <button data-game-view="shop"><span class="ga-icon ga-shop"></span>商城</button>
         <button data-game-view="wardrobe"><span class="ga-icon ga-wardrobe"></span>衣柜</button>
         <button data-game-view="home"><span class="ga-icon ga-home"></span>小家</button>
+        <button data-game-view="photo"><span class="ga-icon ga-photo"></span>拍照</button>
       </nav>
 
       <div class="menu-section drawer" id="food-drawer" hidden>
@@ -262,6 +261,24 @@
       <div class="detail-card" id="clothes-detail"><b>衣柜</b><span>点一件衣服拿起来看看，再决定要不要给吉伊穿上。</span></div>
     </div>
 
+    <div class="game-view" id="game-photo" hidden>
+      <div class="sub-head"><button class="back-chip" data-game-view="main">‹ 小家</button><b>拍照</b><span>选个姿势</span></div>
+      <div class="photo-stage" id="photo-stage">
+        <div class="photo-room" aria-hidden="true"><i class="pr-window"></i><i class="pr-rug"></i><i class="pr-spark s1">✦</i><i class="pr-spark s2">✦</i></div>
+        <div class="photo-pet-wrap"><img id="photo-pet" src="assets/pose-photo-peace.png" alt="吉伊" draggable="false" /><div id="photo-outfit" aria-hidden="true"></div></div>
+        <div class="photo-flash" id="photo-flash" aria-hidden="true"></div>
+        <div class="photo-caption">吉伊的小家</div>
+      </div>
+      <div class="photo-poses">
+        <button class="sel" data-photo-pose="peace">比耶</button>
+        <button data-photo-pose="smile">笑一个</button>
+        <button data-photo-pose="heart">爱心</button>
+        <button data-photo-pose="sleep">睡觉</button>
+      </div>
+      <div class="row-btns"><button id="photo-save" class="primary-btn">拍下来保存</button></div>
+      <p class="panel-note" id="photo-note"></p>
+    </div>
+
     <div class="game-view" id="game-chat" hidden>
       <div class="sub-head"><button class="back-chip" data-game-view="main">‹ 小家</button><b>和吉伊聊天</b><span>摸摸也会亲近一点</span></div>
       <div class="chat-log" id="chat-log"></div>
@@ -306,10 +323,9 @@
       <button class="switch" id="set-top" role="switch" aria-checked="true"><span></span></button>
     </div>
     <div class="setting">
-      <label>快捷打开网址</label>
+      <label>快捷打开应用</label>
       <div id="link-editor"></div>
     </div>
-    <p class="panel-note">开机自启：系统设置 → 通用 → 登录项，把「吉伊桌宠」加进去就可以啦。</p>
     <div class="row-btns">
       <button id="reset-pos" class="ghost-btn">回到右下角</button>
       <button id="quit-btn" class="ghost-btn danger">退出桌宠</button>
