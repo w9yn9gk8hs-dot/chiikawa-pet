@@ -31,10 +31,16 @@ fn open_url(url: String) -> Result<(), String> {
     cmd.spawn().map(|_| ()).map_err(|e| e.to_string())
 }
 
-/// 打开本地应用/文件夹/文件（快捷打开用，不走浏览器）。
-/// 路径支持 ~/ 展开；macOS 用系统 open，.app、文件夹、文件都可。
+/// 打开本地应用（快捷打开用，不走浏览器）。
+/// 依次尝试：
+/// 1) 填的路径本身（支持 ~/ 展开）
+/// 2) 每个 app 名在 /Applications 与 ~/Applications 里的 .app
+///    （酒馆 SillyTavern、记账/记账网页版、VEIL 都走这里）
+/// 3) 文件夹里同名/任意 .app（旧行为保留）
+/// 4) macOS `open -a <app名>` 按名打开，由 LaunchServices 找已注册应用，
+///    app 不在上面两个目录也能开。
 #[tauri::command]
-fn open_app(path: String) -> Result<(), String> {
+fn open_app(path: String, apps: Option<Vec<String>>) -> Result<(), String> {
     let trimmed = path.trim();
     if trimmed.is_empty() {
         return Err("路径为空".into());
@@ -45,57 +51,78 @@ fn open_app(path: String) -> Result<(), String> {
     } else {
         trimmed.to_string()
     };
-    // 依次尝试：填的路径本身、/Applications 与 ~/Applications 里的同名 .app、
-    // 文件夹里唯一/同名的 .app（酒馆/VEIL 这类本地应用）
-    let mut candidates: Vec<String> = vec![expanded.clone()];
+
+    // app 名列表：前端给的兜底名 + 从路径本身推导的名字（用户改了路径也认）
+    let mut app_names: Vec<String> = apps.unwrap_or_default();
     let base = std::path::Path::new(&expanded)
         .file_name()
         .map(|n| n.to_string_lossy().to_string())
         .unwrap_or_default();
+    let derived = base.strip_suffix(".app").unwrap_or(&base).to_string();
+    if !derived.is_empty() && !app_names.iter().any(|n| n == &derived) {
+        app_names.insert(0, derived);
+    }
+    app_names.retain(|n| !n.trim().is_empty() && !n.contains('/'));
+
+    let mut candidates: Vec<String> = vec![expanded.clone()];
+    for name in &app_names {
+        candidates.push(format!("/Applications/{name}.app"));
+        candidates.push(format!("{home}/Applications/{name}.app"));
+    }
     if !base.is_empty() {
-        let app_name = if base.ends_with(".app") { base.clone() } else { format!("{base}.app") };
-        candidates.push(format!("/Applications/{app_name}"));
-        candidates.push(format!("{home}/Applications/{app_name}"));
-        candidates.push(format!("{expanded}/{app_name}"));
+        let app_file = if base.ends_with(".app") { base.clone() } else { format!("{base}.app") };
+        candidates.push(format!("{expanded}/{app_file}"));
     }
     if std::path::Path::new(&expanded).is_dir() {
         if let Ok(entries) = std::fs::read_dir(&expanded) {
             for e in entries.flatten() {
-                let name = e.file_name().to_string_lossy().to_string();
-                if name.ends_with(".app") {
+                if e.file_name().to_string_lossy().ends_with(".app") {
                     candidates.push(e.path().to_string_lossy().to_string());
                 }
             }
         }
     }
-    let target = candidates
-        .into_iter()
-        .find(|c| std::path::Path::new(c).exists())
-        .ok_or_else(|| format!("找不到应用: {expanded}"))?;
+    let mut seen = std::collections::HashSet::new();
+    candidates.retain(|c| seen.insert(c.clone()));
+
+    // 先开找到的 .app/文件；open 失败就继续试下一个候选和按名打开
+    for target in candidates.iter().filter(|c| std::path::Path::new(c).exists()) {
+        if run_open(&[target.as_str()]) {
+            return Ok(());
+        }
+    }
+    // 按 app 名打开：open -a SillyTavern / open -a 记账 / open -a 记账网页版 …
+    if cfg!(target_os = "macos") {
+        for name in &app_names {
+            if run_open(&["-a", name.as_str()]) {
+                return Ok(());
+            }
+        }
+    }
+    Err(format!("找不到应用: {expanded}"))
+}
+
+/// 同步跑系统 open 并等结果，成功（退出码 0）才算打开。
+fn run_open(args: &[&str]) -> bool {
     #[cfg(target_os = "macos")]
     let mut cmd = {
         let mut c = std::process::Command::new("open");
-        c.arg(&target);
+        c.args(args);
         c
     };
     #[cfg(target_os = "windows")]
     let mut cmd = {
         let mut c = std::process::Command::new("cmd");
-        c.args(["/C", "start", "", &target]);
+        c.args(["/C", "start", ""]).args(args);
         c
     };
     #[cfg(all(not(target_os = "macos"), not(target_os = "windows")))]
     let mut cmd = {
         let mut c = std::process::Command::new("xdg-open");
-        c.arg(&target);
+        c.args(args);
         c
     };
-    let mut child = cmd.spawn().map_err(|e| e.to_string())?;
-    std::thread::sleep(std::time::Duration::from_millis(350));
-    match child.try_wait() {
-        Ok(Some(status)) if !status.success() => Err("打开失败，请检查应用路径".into()),
-        _ => Ok(()),
-    }
+    matches!(cmd.status(), Ok(status) if status.success())
 }
 
 /// 全屏 app 上也能看见吉伊：macOS 需要同时满足
