@@ -2,7 +2,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::{
     menu::{Menu, MenuItem},
     tray::TrayIconBuilder,
-    AppHandle, Emitter, Manager, PhysicalPosition, WebviewWindow,
+    AppHandle, Emitter, LogicalSize, Manager, PhysicalPosition, WebviewWindow,
 };
 
 static ALWAYS_ON_TOP: AtomicBool = AtomicBool::new(true);
@@ -216,6 +216,56 @@ fn set_always_on_top(window: WebviewWindow, on: bool) -> Result<(), String> {
     Ok(())
 }
 
+/// 动态窗口尺寸：面板没打开时窗口只包住吉伊（+气泡），透明区域不再挡住
+/// 下面 app 的点击（如调节声音）；点开菜单才扩到面板大小。
+/// 扩/缩都以窗口底部中心为锚点（吉伊在底部居中），位置不跳；
+/// 展开后若超出当前显示器则夹回屏幕内，保证面板完整可见。
+#[tauri::command]
+fn set_panel_expanded(window: WebviewWindow, expanded: bool, scale: f64) -> Result<(), String> {
+    let scale = scale.clamp(0.55, 1.5);
+    // 折叠尺寸随桌宠大小缩放：宽度留气泡/蹦跳横移，高度留气泡在头顶
+    let (w, h) = if expanded {
+        (400.0, 720.0)
+    } else {
+        ((150.0 * scale + 100.0).max(264.0), (150.0 * scale + 124.0).max(264.0))
+    };
+    let sf = window.scale_factor().unwrap_or(1.0);
+    let cur_pos = window.outer_position().map_err(|e| e.to_string())?;
+    let cur_size = window.outer_size().map_err(|e| e.to_string())?;
+    let new_w = (w * sf).round() as i32;
+    let new_h = (h * sf).round() as i32;
+    // 锚点：当前窗口底部中心
+    let anchor_cx = cur_pos.x + cur_size.width as i32 / 2;
+    let anchor_bottom = cur_pos.y + cur_size.height as i32;
+    let mut x = anchor_cx - new_w / 2;
+    let mut y = anchor_bottom - new_h;
+    // 夹回当前显示器内（吉伊贴边时展开面板也不能跑出屏幕）
+    let monitor = window
+        .current_monitor()
+        .ok()
+        .flatten()
+        .or_else(|| window.primary_monitor().ok().flatten());
+    if let Some(m) = monitor {
+        let mp = m.position();
+        let ms = m.size();
+        let max_x = mp.x + ms.width as i32 - new_w;
+        let max_y = mp.y + ms.height as i32 - new_h;
+        x = if max_x >= mp.x { x.clamp(mp.x, max_x) } else { mp.x };
+        y = if max_y >= mp.y { y.clamp(mp.y, max_y) } else { mp.y };
+    }
+    window
+        .set_size(LogicalSize::new(w, h))
+        .map_err(|e| e.to_string())?;
+    window
+        .set_position(PhysicalPosition::new(x, y))
+        .map_err(|e| e.to_string())?;
+    // 尺寸变化后重申全屏辅助层级，避免被 macOS 重排降级
+    if ALWAYS_ON_TOP.load(Ordering::Relaxed) {
+        apply_fullscreen_presence(&window, true);
+    }
+    Ok(())
+}
+
 /// 鼠标穿透：开启后点击会落到下面的窗口，靠菜单栏图标恢复。
 #[tauri::command]
 fn set_click_through(window: WebviewWindow, on: bool) -> Result<(), String> {
@@ -228,8 +278,8 @@ fn move_to_bottom_right(window: &WebviewWindow) {
     if let Ok(Some(monitor)) = window.primary_monitor() {
         let size = monitor.size();
         let win = window.outer_size().unwrap_or(tauri::PhysicalSize {
-            width: 440,
-            height: 860,
+            width: 264,
+            height: 274,
         });
         let x = size.width.saturating_sub(win.width + 12) as i32;
         let y = size.height.saturating_sub(win.height + 12) as i32;
@@ -267,6 +317,7 @@ pub fn run() {
             open_url,
             open_app,
             set_always_on_top,
+            set_panel_expanded,
             set_click_through,
             reset_position,
             quit_app
