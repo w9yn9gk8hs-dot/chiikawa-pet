@@ -196,43 +196,54 @@ function stopTypingFrames() {
   typingStopTimer = null;
 }
 
-/* 蹦蹦跳：rAF 物理驱动，匀速来回走动不卡顿；每跳落地换一只脚，不翻面 */
+/* 蹦蹦跳：只往前跳——4 跳单调向右前进（不往后退、不翻面），
+   到右端后淡出、从左端淡入继续往前；落地换脚，抛物线+压扁拉伸 */
 let hopRaf = null, hopStartAt = 0, hopLastHop = -1;
-const HOP_PERIOD = 780;   // 每跳毫秒
-const HOP_TRAVEL = 3120;  // 来回一趟（4 跳去 + 4 跳回的一半周期见下）
+const HOP_PERIOD = 720;    // 每跳毫秒
+const HOP_COUNT = 4;       // 一趟往前 4 跳
+const HOP_RESET = 360;     // 右端淡出/左端淡入
 function startHop() {
   stopHop();
   hopStartAt = performance.now();
   hopLastHop = -1;
   const wrap = $("#pet-wrap"), shadow = $("#ground-shadow");
+  const cycle = HOP_PERIOD * HOP_COUNT + HOP_RESET;
   const frame = (now) => {
     if (state !== "hop") { stopHop(); return; }
-    const t = now - hopStartAt;
-    const hopIdx = Math.floor(t / HOP_PERIOD);
-    const phase = (t % HOP_PERIOD) / HOP_PERIOD;           // 0 落地 -> 1 下一次落地
-    if (hopIdx !== hopLastHop) {                            // 落地瞬间换脚
+    const t = (now - hopStartAt) % cycle;
+    const resetting = t >= HOP_PERIOD * HOP_COUNT;
+    const hopIdx = Math.min(HOP_COUNT - 1, Math.floor(t / HOP_PERIOD));
+    const phase = resetting ? 0 : (t % HOP_PERIOD) / HOP_PERIOD;
+    if (hopIdx !== hopLastHop && !resetting) {           // 落地瞬间换脚
       hopLastHop = hopIdx;
       petImg.src = HOP_FRAMES[hopIdx % 2];
     }
-    // 水平：三角波匀速来回（8 跳一个来回），端点平滑减速
-    const trip = (t % (HOP_PERIOD * 8)) / (HOP_PERIOD * 8); // 0..1
-    const tri = trip < 0.5 ? trip * 2 : 2 - trip * 2;       // 0->1->0
-    const smooth = tri * tri * (3 - 2 * tri);
-    const x = -38 + smooth * 76;
-    const dir = trip < 0.5 ? 1 : -1;
-    // 垂直：抛物线跳跃 + 落地压扁 / 腾空拉伸
-    const air = Math.sin(Math.PI * phase);                  // 0..1..0
-    const y = -25 * air;
-    const squash = phase < 0.14 || phase > 0.88 ? 0.94 : 1 + 0.022 * air;
-    const stretch = phase < 0.14 || phase > 0.88 ? 1.045 : 1 - 0.012 * air;
-    const tilt = dir * 2.4 * air;
-    wrap.style.transform = "translateX(calc(-50% + " + x.toFixed(1) + "px)) translateY(" + y.toFixed(1) +
+    if (resetting) hopLastHop = -1;
+    // 水平：只往前——每跳内 smoothstep 前进一格，跳间短暂停顿蓄力，绝不后退
+    const step = resetting ? 1 : hopIdx + (phase < 0.18 ? 0 : (() => { const u = (phase - 0.18) / 0.82; return u * u * (3 - 2 * u); })());
+    const prog = resetting ? 1 : step / HOP_COUNT;
+    const x = -42 + prog * 84;
+    // 淡出重置：右端淡出后在左端淡入，避免倒退感
+    let fade = 1;
+    if (resetting) {
+      const rp = (t - HOP_PERIOD * HOP_COUNT) / HOP_RESET;
+      fade = rp < 0.5 ? 1 - rp * 2 : (rp - 0.5) * 2;
+    }
+    const air = resetting ? 0 : Math.sin(Math.PI * Math.min(1, Math.max(0, (phase - 0.1) / 0.9)));
+    const y = -27 * air;
+    const crouch = !resetting && phase < 0.18 ? Math.sin(Math.PI * phase / 0.18) : 0; // 起跳前下蹲蓄力
+    const squash = 1 - 0.07 * crouch + 0.02 * air - (phase > 0.92 && !resetting ? 0.05 : 0);
+    const stretch = 1 + 0.055 * crouch - 0.012 * air;
+    const tilt = 3.2 * air - 1.2 * crouch;               // 始终朝前倾，不反向
+    const shownX = resetting && (t - HOP_PERIOD * HOP_COUNT) / HOP_RESET >= 0.5 ? -42 : x;
+    wrap.style.opacity = fade.toFixed(2);
+    wrap.style.transform = "translateX(calc(-50% + " + shownX.toFixed(1) + "px)) translateY(" + y.toFixed(1) +
       "px) rotate(" + tilt.toFixed(2) + "deg) scale(" + stretch.toFixed(3) + "," + squash.toFixed(3) + ")";
-    shadow.style.left = "calc(50% + " + x.toFixed(1) + "px)";
+    shadow.style.left = "calc(50% + " + shownX.toFixed(1) + "px)";
     shadow.style.transform = "translateX(-50%) scaleX(" + (1 - 0.3 * air).toFixed(3) + ")";
-    shadow.style.opacity = String(0.95 - 0.42 * air);
+    shadow.style.opacity = String((0.95 - 0.42 * air) * fade);
     const outfit = $("#pet-outfit");
-    if (outfit) outfit.style.transform = "translateY(" + (-2.2 * air).toFixed(2) + "px) rotate(" + (-tilt * 0.38).toFixed(2) + "deg)";
+    if (outfit) outfit.style.transform = "translateY(" + (-2.6 * air + 1.6 * crouch).toFixed(2) + "px) rotate(" + (-tilt * 0.4).toFixed(2) + "deg)";
     hopRaf = requestAnimationFrame(frame);
   };
   hopRaf = requestAnimationFrame(frame);
@@ -241,7 +252,7 @@ function stopHop() {
   if (hopRaf) cancelAnimationFrame(hopRaf);
   hopRaf = null;
   const wrap = $("#pet-wrap"), shadow = $("#ground-shadow");
-  if (wrap) wrap.style.transform = "";
+  if (wrap) { wrap.style.transform = ""; wrap.style.opacity = ""; }
   if (shadow) { shadow.style.left = ""; shadow.style.transform = ""; shadow.style.opacity = ""; }
   const outfit = $("#pet-outfit"); if (outfit) outfit.style.transform = "";
 }
@@ -444,7 +455,6 @@ function renderMemos() {
   const list = $("#memo-list");
   list.innerHTML = "";
   $("#memo-empty").hidden = memos.length > 0;
-  $("#memo-count").textContent = memos.length ? memos.length + " 篇" : "空空的";
   memos.forEach((memo, i) => {
     const li = document.createElement("li");
     li.className = "diary-entry";
@@ -507,7 +517,6 @@ function renderClock() {
       : (pomo.phase === "focus" ? "专注" : "休息一下吧…");
     startLabel = pomo.running ? "暂停" : (pomo.left < pomo.total ? "继续" : "开始专注");
     badgeOn = pomo.running;
-    $("#pomo-mini").textContent = pomo.running ? fmt(pomo.left) + " 进行中" : "番茄 · 计时 · 喝水";
   } else if (clock.mode === "stopwatch") {
     time = fmt(stopwatch.elapsed); frac = (stopwatch.elapsed % 60) / 60;
     phase = stopwatch.running ? "计时中…" : "按下开始计时…";
@@ -715,7 +724,7 @@ const TASK_POOL = [
   { id: "poke", name: "摸摸吉伊 3 次", auto: true, goal: 3 },
   { id: "chat", name: "和吉伊聊聊天", auto: true },
   { id: "play", name: "陪吉伊玩一次", auto: true },
-  { id: "tidy", name: "整理吉伊的小家", auto: true },
+  { id: "tidy", name: "整理吉伊窝", auto: true },
   { id: "sing", name: "让吉伊唱首歌", auto: true },
   { id: "stretch", name: "站起来伸个懒腰" },
   { id: "early", name: "今晚早点休息" },
@@ -804,12 +813,11 @@ function playSound(kind) {
 let gameView = "main", shopCat = "food", pickedClothes = null, feeding = false;
 function showGameView(name) {
   gameView = name;
-  ["main", "shop", "home", "wardrobe", "chat", "photo"].forEach((v) => { $("#game-" + v).hidden = v !== name; });
+  ["main", "shop", "home", "wardrobe", "chat"].forEach((v) => { $("#game-" + v).hidden = v !== name; });
   if (name === "shop") renderShop();
   if (name === "home") renderHome();
   if (name === "wardrobe") renderWardrobe();
   if (name === "chat") renderChat();
-  if (name === "photo") renderOutfit();
   renderFeed();
 }
 document.querySelectorAll("[data-game-view]").forEach((b) =>
@@ -824,8 +832,7 @@ document.querySelectorAll("[data-game-action]").forEach((b) =>
 
 let tryOnId = null;
 let currentFeedPose = "idle";
-let photoPose = "peace";
-/* 穿戴锚点：每张姿势图里身体位置不同（蹦跳/陪玩/比耶整体右移下移，
+/* 穿戴锚点：每张姿势图里身体位置不同（蹦跳/陪玩整体右移下移，
    睡觉横躺、敲键盘头更低），衣服按姿势平移/缩放/旋转贴合，
    而不是固定在待机坐标。x/y 单位为 520x530 画布像素，容器本身
    在 pet-wrap 内随动作与 --pet-scale 一起动，所以尺寸变化也自适应。 */
@@ -838,7 +845,6 @@ const OUTFIT_POSE = {
   think: { x: -7,  y: 5,  s: .99,  r: -3 },
   hop:   { x: 53,  y: 21, s: .98,  r: 0 },
   play:  { x: 48,  y: 21, s: .98,  r: 0 },
-  peace: { x: 53,  y: 21, s: .98,  r: 0 },
   typing:{ x: 0,   y: 13, s: .97,  r: 0, hide: ["sweater", "apron"] },
   sleep: { x: -148,y: 94, s: .8,   r: -16, hide: ["scarf", "sweater", "apron"] }
 };
@@ -872,7 +878,6 @@ function renderOutfit(ids) {
   ids = ids || game.wearing;
   $("#pet-outfit").innerHTML = outfitHtml(ids, state);
   $("#feed-outfit").innerHTML = outfitHtml(ids, currentFeedPose);
-  const po = $("#photo-outfit"); if (po) po.innerHTML = outfitHtml(ids, photoPose);
 }
 function setFeedPose(pet, src, pose) {
   currentFeedPose = pose || "idle";
@@ -922,7 +927,6 @@ function renderFeed() {
   $("#satiety-fill").style.width = currentSatiety() + "%";
   const undone = game.tasks.filter((t) => !t.done).length;
   $("#task-progress").textContent = (5 - undone) + " / 5";
-  $("#feed-mini").textContent = undone ? "今日任务还差 " + undone + " 个" : "五件小事都完成啦";
   renderOutfit(); renderMess();
   renderDecorInto($("#room-decor"), false);
   const grid = $("#food-grid"); grid.innerHTML = "";
@@ -1025,33 +1029,70 @@ function feedFood(food) {
   }, 660);
 }
 
-/* 陪玩 */
+/* 陪玩：每个游戏一套独立动作——追球跑跳 / 唱歌摇摆+音符 /
+   躲猫猫缩进床边再探头 / 摸摸头压扁回弹+手掌落下；不用旧帧 */
+let playTimers = [];
+function clearPlay(wrap, pet) {
+  playTimers.forEach(clearTimeout); playTimers = [];
+  wrap.classList.remove("playing", "happy", "play-chase", "play-sing", "play-peek", "play-pat");
+  const ball = $("#play-ball"); if (ball) ball.hidden = true;
+  const hand = $("#pat-hand"); if (hand) hand.hidden = true;
+  const notes = $("#play-notes"); if (notes) notes.classList.remove("on");
+  if (pet) setFeedPose(pet, "assets/pose-idle.png", "idle");
+}
+function playLater(fn, ms) { playTimers.push(setTimeout(fn, ms)); }
 document.querySelectorAll("[data-play]").forEach((b) =>
   b.addEventListener("click", () => {
     const kind = b.dataset.play, wrap = $("#feed-pet-wrap"), pet = $("#feed-pet");
+    clearPlay(wrap, pet); void wrap.offsetWidth;
     playSound(kind === "music" ? "happy" : "pop");
     game.love += kind === "pat" ? 1 : 2; saveGame();
-    wrap.classList.remove("playing", "happy"); void wrap.offsetWidth;
     if (kind === "ball") {
+      // 追球：球滚向右，吉伊左右脚交替小跑追过去，扑住后开心弹
       const ball = $("#play-ball"); ball.hidden = false;
       ball.style.animation = "none"; void ball.offsetWidth; ball.style.animation = "";
-      wrap.classList.add("playing");
-      feedBubble("啊…！小球滚过来了");
+      wrap.classList.add("play-chase");
+      feedBubble("啊…！小球，等等吉伊…");
       let pf = 0; setFeedPose(pet, "assets/pose-play-a.png", "play");
-      const piv = setInterval(() => { pf = 1 - pf; setFeedPose(pet, pf ? "assets/pose-play-b.png" : "assets/pose-play-a.png", "play"); }, 420);
-      setTimeout(() => { clearInterval(piv); ball.hidden = true; setFeedPose(pet, "assets/pose-idle.png", "idle"); }, 2400);
+      const piv = setInterval(() => { pf = 1 - pf; setFeedPose(pet, pf ? "assets/pose-play-b.png" : "assets/pose-play-a.png", "play"); }, 260);
+      playTimers.push(piv);
+      playLater(() => {
+        clearInterval(piv); ball.hidden = true;
+        wrap.classList.remove("play-chase"); void wrap.offsetWidth; wrap.classList.add("happy");
+        setFeedPose(pet, "assets/pose-hop-a.png", "hop"); spawnHearts(4); playSound("happy");
+        feedBubble("嗯！抓住啦…！");
+      }, 2300);
+      playLater(() => clearPlay(wrap, pet), 3600);
     } else if (kind === "music") {
-      setFeedPose(pet, "assets/pose-sing.png", "sing"); wrap.classList.add("playing");
+      // 唱歌：身体左右摇摆、头顶音符飘，唱完鞠个小躬
+      setFeedPose(pet, "assets/pose-sing.png", "sing");
+      wrap.classList.add("play-sing");
+      $("#play-notes").classList.add("on");
       feedBubble("啦…啦啦…♪", 3200);
-      setTimeout(() => { setFeedPose(pet, "assets/pose-idle.png", "idle"); }, 3200);
+      playLater(() => { wrap.classList.remove("play-sing"); wrap.classList.add("happy"); spawnHearts(3); }, 3000);
+      playLater(() => clearPlay(wrap, pet), 4300);
     } else if (kind === "peek") {
-      setFeedPose(pet, "assets/pose-think.png", "think"); wrap.classList.add("playing");
+      // 躲猫猫：缩到床边只露头顶，再探出来左右张望，最后蹦出来
+      setFeedPose(pet, "assets/pose-think.png", "think");
+      wrap.classList.add("play-peek");
       feedBubble("那个…吉伊藏好了吗…？");
-      setTimeout(() => { setFeedPose(pet, "assets/pose-photo-peace.png", "peace"); wrap.classList.add("happy"); feedBubble("啊…！被妈咪找到啦"); }, 1500);
-      setTimeout(() => { setFeedPose(pet, "assets/pose-idle.png", "idle"); }, 3000);
+      playLater(() => feedBubble("…妈咪找到吉伊了吗…？"), 1400);
+      playLater(() => {
+        wrap.classList.remove("play-peek"); void wrap.offsetWidth; wrap.classList.add("happy");
+        setFeedPose(pet, "assets/pose-hop-b.png", "hop"); spawnHearts(5); playSound("happy");
+        feedBubble("啊…！被妈咪找到啦");
+      }, 2700);
+      playLater(() => clearPlay(wrap, pet), 4000);
     } else {
-      wrap.classList.add("happy"); spawnHearts(4);
+      // 摸摸头：手掌从上方落下轻按，吉伊压扁又回弹、闭眼享受（待机帧+爱心）
+      setFeedPose(pet, "assets/pose-idle.png", "idle");
+      const hand = $("#pat-hand"); hand.hidden = false;
+      hand.style.animation = "none"; void hand.offsetWidth; hand.style.animation = "";
+      wrap.classList.add("play-pat");
+      spawnHearts(4);
       feedBubble("嗯…妈咪的手暖暖的…");
+      playLater(() => spawnHearts(3), 900);
+      playLater(() => clearPlay(wrap, pet), 2400);
     }
     progressTask("play"); renderFeed();
   }));
@@ -1146,7 +1187,6 @@ function renderWardrobe() {
         tryOnId = tryOnId === item.id ? null : item.id;
         const ids = tryOnId ? Array.from(new Set(game.wearing.concat(tryOnId))) : game.wearing;
         $("#feed-outfit").innerHTML = outfitHtml(ids, currentFeedPose);
-        const po = $("#photo-outfit"); if (po) po.innerHTML = outfitHtml(ids, photoPose);
         feedBubble(tryOnId ? "那个…试穿看看，好看吗…？" : "嗯…脱下来啦");
         playSound("happy"); spawnHearts(2);
         $("#tryon-btn").textContent = tryOnId ? "脱下试穿" : "试穿一下";
@@ -1224,72 +1264,6 @@ $("#chat-pat").addEventListener("click", () => {
   renderChat(); progressTask("poke"); renderFeed();
 });
 
-
-/* 拍照：四姿势，canvas 导出 PNG 保存 */
-const PHOTO_POSES = { peace: "assets/pose-photo-peace.png", smile: "assets/pose-photo-smile.png",
-  heart: "assets/pose-photo-heart.png", sleep: "assets/pose-sleep.png" };
-document.querySelectorAll("[data-photo-pose]").forEach((b) =>
-  b.addEventListener("click", () => {
-    photoPose = b.dataset.photoPose;
-    document.querySelectorAll("[data-photo-pose]").forEach((x) => x.classList.toggle("sel", x === b));
-    const img = $("#photo-pet");
-    img.classList.remove("pose-pop"); void img.offsetWidth; img.classList.add("pose-pop");
-    img.src = PHOTO_POSES[photoPose];
-    renderOutfit(tryOnId ? Array.from(new Set(game.wearing.concat(tryOnId))) : game.wearing);
-    playSound("pop");
-  }));
-function loadImg(src) { return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; }); }
-$("#photo-save").addEventListener("click", async () => {
-  const flash = $("#photo-flash");
-  flash.classList.remove("go"); void flash.offsetWidth; flash.classList.add("go");
-  playSound("happy");
-  try {
-    const c = document.createElement("canvas"); c.width = 900; c.height = 1100;
-    const x = c.getContext("2d");
-    const g = x.createLinearGradient(0, 0, 0, 1100);
-    g.addColorStop(0, "#fdf3f5"); g.addColorStop(.58, "#fff9f7"); g.addColorStop(.585, "#f7e8dd"); g.addColorStop(1, "#f3e2d2");
-    x.fillStyle = g; x.fillRect(0, 0, 900, 1100);
-    x.fillStyle = "rgba(240,190,205,.35)";
-    for (let i = 40; i < 900; i += 72) for (let j = 40; j < 620; j += 72) { x.beginPath(); x.arc(i, j, 5, 0, 7); x.fill(); }
-    x.fillStyle = "#eaf3f7"; x.strokeStyle = "#ffffff"; x.lineWidth = 14;
-    x.beginPath(); x.roundRect(70, 80, 220, 260, 28); x.fill(); x.stroke();
-    x.fillStyle = "#ffd98a"; x.beginPath(); x.arc(235, 145, 34, 0, 7); x.fill();
-    x.fillStyle = "#fbe9ee"; x.beginPath(); x.ellipse(450, 905, 300, 62, 0, 0, 7); x.fill();
-    x.strokeStyle = "#efc3d0"; x.lineWidth = 8; x.stroke();
-    const pet = await loadImg(PHOTO_POSES[photoPose]);
-    x.drawImage(pet, 170, 300, 560, 571);
-    const ids = tryOnId ? Array.from(new Set(game.wearing.concat(tryOnId))) : game.wearing;
-    for (const id of ids) {
-      const item = CLOTHES.find((cl) => cl.id === id);
-      if (!item || !item.wear) continue;
-      const a = outfitAnchor(id, photoPose);
-      if (a.hide) continue;
-      const url = URL.createObjectURL(new Blob([item.wear], { type: "image/svg+xml" }));
-      try {
-        const oi = await loadImg(url);
-        x.save();
-        x.translate(450 + a.x * 560 / 520, 300 + 571 * .52 + a.y * 571 / 530);
-        x.rotate(a.r * Math.PI / 180); x.scale(a.s, a.s);
-        x.drawImage(oi, -280, -571 * .52, 560, 571);
-        x.restore();
-      } finally { URL.revokeObjectURL(url); }
-    }
-    x.fillStyle = "#cf7d97"; x.font = "600 44px -apple-system, 'PingFang SC', sans-serif";
-    x.textAlign = "center"; x.fillText("吉伊的小家", 450, 1025);
-    const d = new Date();
-    x.fillStyle = "#b3a49d"; x.font = "30px -apple-system, 'PingFang SC', sans-serif";
-    x.fillText(d.getFullYear() + "." + (d.getMonth() + 1) + "." + d.getDate(), 450, 1070);
-    const a = document.createElement("a");
-    a.download = "吉伊-" + photoPose + "-" + Date.now() + ".png";
-    a.href = c.toDataURL("image/png");
-    document.body.appendChild(a); a.click(); a.remove();
-    game.love += 1; saveGame(); renderFeed();
-    $("#photo-note").textContent = "拍好啦，已经保存成图片。";
-    feedBubble("啊…！拍得好看吗…？");
-  } catch (e) {
-    $("#photo-note").textContent = "呜…保存失败，再试一次…";
-  }
-});
 
 /* ---------------- 设置 ---------------- */
 function applySettings() {
