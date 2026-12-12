@@ -83,8 +83,8 @@ html,body{margin:0;height:100%;background:transparent;overflow:hidden;
 [data-state="idle"] #pet-wrap{animation:sway 4.2s ease-in-out infinite}
 
 /* 敲键盘：只有左右手两帧交替，身体不动，不抖肩 */
-[data-state="typing"] #pet-wrap{animation:none;transform:translateX(-50%)}
-[data-state="typing"] #pet-img{transition:none}
+[data-state="typing"] #pet-wrap{animation:none!important;transform:translateX(-50%)!important}
+[data-state="typing"] #pet-img{transition:none;animation:none!important}
 
 @keyframes breathe{0%,100%{transform:translateX(-50%) translateY(0) scale(1,1)}
   50%{transform:translateX(-50%) translateY(1.5px) scale(1.008,.992)}}
@@ -100,14 +100,10 @@ html,body{margin:0;height:100%;background:transparent;overflow:hidden;
   50%{transform:translateX(-50%) rotate(1.6deg) translateY(1px)}}
 [data-state="think"] #pet-wrap{animation:think-tilt 2.6s ease-in-out infinite}
 
-@keyframes sad-shake{0%,100%{transform:translateX(-50%) scale(1,.985)}
-  25%{transform:translateX(calc(-50% - 1.5px)) rotate(-.8deg) scale(1,.985)}
-  75%{transform:translateX(calc(-50% + 1.5px)) rotate(.8deg) scale(1,.985)}}
-[data-state="sad"] #pet-wrap{animation:sad-shake .85s cubic-bezier(.45,0,.35,1) 2,sway 4.6s ease-in-out 1.8s infinite}
 
 /* 被戳：轻轻弹一下 */
-@keyframes poke-bounce{0%{transform:scale(1,1)}40%{transform:scale(1.05,.94)}72%{transform:scale(.985,1.03)}100%{transform:scale(1,1)}}
-#stage.poked #pet-img{animation:poke-bounce .42s cubic-bezier(.22,1,.36,1)}
+@keyframes poke-bounce{0%{transform:translateX(-50%) scale(1,1)}40%{transform:translateX(-50%) scale(1.05,.94)}72%{transform:translateX(-50%) scale(.985,1.03)}100%{transform:translateX(-50%) scale(1,1)}}
+#stage.poked #pet-wrap{animation:poke-bounce .42s cubic-bezier(.22,1,.36,1)}
 
 /* 拖动 / 落下 */
 @keyframes drag-sway{0%,100%{transform:translateX(-50%) translateY(-9px) rotate(-2.6deg) scale(1.02,1.04)}
@@ -323,24 +319,6 @@ input[type="range"]::-webkit-slider-thumb:hover{transform:scale(1.12)}
 .link-row input:focus{border-color:#efc3d0;background:#fff;box-shadow:0 0 0 3.5px #fbe9ee}
 
 
-/* 哭哭掉眼泪：泪滴从眼睛滑下，大小/节奏错开，精细柔和 */
-#tears{position:absolute;inset:0;z-index:4;pointer-events:none;opacity:0;transition:opacity .35s ease}
-[data-state="sad"] #tears{opacity:1}
-#tears .tear{position:absolute;width:7.5%;aspect-ratio:.72;border-radius:60% 60% 65% 65%/78% 78% 55% 55%;
-  background:radial-gradient(circle at 34% 26%,rgba(255,255,255,.95),rgba(190,228,248,.92) 42%,rgba(143,204,238,.9));
-  box-shadow:inset -1px -2px 3px rgba(110,180,220,.35),0 1px 3px rgba(120,180,215,.35);
-  opacity:0;will-change:transform,opacity}
-#tears .t1{left:29.5%;top:39%;animation:tear-fall 1.9s cubic-bezier(.45,0,.65,1) infinite}
-#tears .t2{left:63.5%;top:39%;animation:tear-fall 1.9s cubic-bezier(.45,0,.65,1) .55s infinite}
-#tears .t3{left:31%;top:40%;width:5.5%;animation:tear-fall 2.3s cubic-bezier(.45,0,.65,1) 1.05s infinite}
-#tears .t4{left:62%;top:40%;width:5.5%;animation:tear-fall 2.3s cubic-bezier(.45,0,.65,1) 1.55s infinite}
-@keyframes tear-fall{
-  0%{transform:translateY(0) scale(.55);opacity:0}
-  14%{transform:translateY(6%) scale(.9);opacity:.95}
-  30%{transform:translateY(55%) scale(1);opacity:1}
-  68%{transform:translateY(210%) scale(.96,1.08);opacity:.95}
-  88%{transform:translateY(330%) scale(.9,1.12);opacity:.55}
-  100%{transform:translateY(400%) scale(.8,1.15);opacity:0}}
 
 /* ---------- 吉伊卡哇证（菜单顶部） ---------- */
 .student-card{position:relative;margin-bottom:13px;border-radius:18px;overflow:hidden;
@@ -394,7 +372,6 @@ input[type="range"]::-webkit-slider-thumb:hover{transform:scale(1.12)}
 #ground-shadow{transition:width .35s ease,height .35s ease,opacity .35s ease}
 [data-state="sleep"] #ground-shadow{width:calc(168px * var(--pet-scale));height:11px;opacity:.5}
 [data-state="typing"] #ground-shadow{width:calc(126px * var(--pet-scale));height:13px;opacity:.85}
-[data-state="sad"] #ground-shadow{width:calc(88px * var(--pet-scale));height:12px;opacity:.75}
 [data-state="sing"] #ground-shadow{width:calc(104px * var(--pet-scale));opacity:.9}
 [data-state="think"] #ground-shadow{width:calc(96px * var(--pet-scale));opacity:.85}
 [data-state="idle"] #ground-shadow{width:calc(100px * var(--pet-scale));opacity:1}
@@ -617,7 +594,10 @@ input[type="range"]::-webkit-slider-thumb:hover{transform:scale(1.12)}
 #chew-cheeks i:first-child{left:12%}#chew-cheeks i:last-child{right:12%;animation-delay:.14s}
 @keyframes cheek-puff{0%,100%{transform:scale(.82)}45%{transform:scale(1.18)}}
 #pet-outfit,#feed-outfit{position:absolute;inset:0;pointer-events:none;z-index:4}
-#pet-outfit svg,#feed-outfit svg{width:100%;height:100%;overflow:visible}
+#pet-outfit{transition:transform .14s linear;will-change:transform}
+#pet-outfit svg,#feed-outfit svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.wear-layer{transform-origin:50% 52%;transition:transform .28s cubic-bezier(.22,1,.36,1);will-change:transform}
+[data-state="typing"] .wear-layer{transition:none}
 .mess{position:absolute;z-index:4;border:none;background:none;cursor:pointer;padding:4px;transition:all .35s cubic-bezier(.22,1,.36,1)}
 .mess:hover{transform:translateY(-2px) scale(1.05)}
 .mess.tidied{opacity:0;transform:translateY(-12px) scale(.6);pointer-events:none}
@@ -780,7 +760,7 @@ input[type="range"]::-webkit-slider-thumb:hover{transform:scale(1.12)}
   background:linear-gradient(180deg,#fdf3f5,#fff9f7 62%,#f7e8dd);border:1px solid #f3dde3}
 .tryon-stage img{position:absolute;left:50%;bottom:8px;width:104px;transform:translateX(-50%)}
 .tryon-outfit{position:absolute;left:50%;bottom:8px;width:104px;height:106px;transform:translateX(-50%);pointer-events:none}
-.tryon-outfit svg{width:100%;height:100%;overflow:visible}
+.tryon-outfit svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .clothes-item{background:linear-gradient(165deg,#fff,#fdf3f7 70%,#fbeef3)}
 .clothes-item svg{width:52px;height:52px;filter:drop-shadow(0 4px 6px rgba(200,140,160,.18))}
 /* 拍照 */
@@ -800,7 +780,7 @@ input[type="range"]::-webkit-slider-thumb:hover{transform:scale(1.12)}
 #photo-pet.pose-pop{animation:pose-pop .45s cubic-bezier(.22,1,.36,1)}
 @keyframes pose-pop{0%{transform:scale(.92) translateY(6px)}55%{transform:scale(1.04) translateY(-5px)}100%{transform:scale(1)}}
 #photo-outfit{position:absolute;inset:0;pointer-events:none}
-#photo-outfit svg{width:100%;height:100%;overflow:visible}
+#photo-outfit svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .photo-flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;z-index:5}
 .photo-flash.go{animation:flash .5s ease-out}
 @keyframes flash{0%{opacity:0}18%{opacity:.95}100%{opacity:0}}
