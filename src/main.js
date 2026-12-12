@@ -184,9 +184,9 @@ function onKeyActivity() {
 }
 
 /* 自动行为调度 */
-const SPEECH_GAP = [90000, 42000, 18000]; // 少 / 中 / 多
+const SPEECH_GAP = [60000, 30000, 14000]; // 少 / 中 / 多
 let nextSpeechAt = Date.now() + 6000;
-let nextRandomAt = Date.now() + 30000;
+let nextRandomAt = Date.now() + 12000;
 setInterval(() => {
   const now = Date.now();
   const panelOpen = !!document.querySelector(".panel:not([hidden])");
@@ -198,10 +198,11 @@ setInterval(() => {
   if (state === "sleep" && now - idleSince < 100000) setState("idle", { say: false });
   // 随机小动作
   if (state === "idle" && now > nextRandomAt && now > manualUntil && !panelOpen) {
-    nextRandomAt = now + 45000 + Math.random() * 50000;
-    const act = ["hop", "sing", "think"][Math.floor(Math.random() * 3)];
-    manualUntil = now + 6000;
-    setState(act, { duration: 6000 });
+    nextRandomAt = now + 18000 + Math.random() * 17000;
+    const act = ["hop", "hop", "sing", "sing", "think", "sleep"][Math.floor(Math.random() * 6)];
+    const dur = act === "sleep" ? 14000 : 5500 + Math.random() * 2000;
+    manualUntil = now + dur;
+    setState(act, { duration: dur });
     return;
   }
   // 待机碎碎念
@@ -238,28 +239,53 @@ function burst(kind, count) {
   }
 }
 
-/* ---------------- 点击 / 拖动 ---------------- */
+/* ---------------- 点击 / 拖动（提起晃动，松手落下弹一下，位置记住） ---------------- */
 let downAt = null;
+let dropFallback = null;
+function endDrag() {
+  if (!stage.classList.contains("dragging")) return;
+  stage.classList.remove("dragging");
+  stage.classList.remove("dropped");
+  void stage.offsetWidth;
+  stage.classList.add("dropped");
+  burst("heart", 4);
+  say("啊…！放下啦…", 1800);
+  setTimeout(() => stage.classList.remove("dropped"), 600);
+}
 stage.addEventListener("mousedown", (e) => {
-  downAt = { x: e.screenX, y: e.screenY, t: Date.now(), dragged: false };
+  downAt = { x: e.screenX, y: e.screenY, cx: e.clientX, cy: e.clientY, t: Date.now(), dragged: false };
 });
-stage.addEventListener("mousemove", (e) => {
-  if (!downAt || downAt.dragged) return;
-  if (Math.hypot(e.screenX - downAt.x, e.screenY - downAt.y) > 6) {
+window.addEventListener("mousemove", (e) => {
+  if (!downAt) return;
+  if (!downAt.dragged && Math.hypot(e.screenX - downAt.x, e.screenY - downAt.y) > 5) {
     downAt.dragged = true;
     pokeActivity();
+    showPanel(null);
+    stage.classList.add("dragging");
+    say("呜哇…飞起来了…", 1600);
     if (TAURI && TAURI.window) {
       TAURI.window.getCurrentWindow().startDragging().catch(() => {});
     }
   }
+  if (downAt.dragged && !TAURI) {
+    // 浏览器预览：手动移动舞台，位置记在 localStorage
+    const dx = e.clientX - downAt.cx, dy = e.clientY - downAt.cy;
+    const base = store.get("preview-drag", { x: 0, y: 0 });
+    const nx = Math.max(-260, Math.min(260, base.x + dx));
+    const ny = Math.max(-420, Math.min(0, base.y + dy));
+    stage.style.setProperty("--drag-x", nx + "px");
+    stage.style.setProperty("--drag-y", ny + "px");
+    downAt.previewPos = { x: nx, y: ny };
+  }
 });
-stage.addEventListener("mouseup", () => {
+window.addEventListener("mouseup", () => {
   if (!downAt) return;
   const wasDrag = downAt.dragged;
+  if (wasDrag && downAt.previewPos) store.set("preview-drag", downAt.previewPos);
   downAt = null;
-  if (wasDrag) return;
+  clearTimeout(dropFallback);
+  if (wasDrag) { endDrag(); return; }
   pokeActivity();
-  // 被戳反应
   stage.classList.remove("poked");
   void stage.offsetWidth;
   stage.classList.add("poked");
@@ -575,6 +601,10 @@ async function initTauri() {
     await win.onMoved(({ payload }) => {
       clearTimeout(moveDebounce);
       moveDebounce = setTimeout(() => store.set("position", { x: payload.x, y: payload.y }), 300);
+      if (stage.classList.contains("dragging")) {
+        clearTimeout(dropFallback);
+        dropFallback = setTimeout(endDrag, 450);
+      }
     });
     if (invoke) {
       invoke("set_always_on_top", { on: settings.alwaysTop }).catch(() => {});
@@ -621,5 +651,12 @@ renderWater();
 armWater();
 renderQuickLinks();
 renderLinkEditor();
+if (!TAURI) {
+  const pd = store.get("preview-drag", null);
+  if (pd) {
+    stage.style.setProperty("--drag-x", pd.x + "px");
+    stage.style.setProperty("--drag-y", pd.y + "px");
+  }
+}
 initTauri();
 setTimeout(() => sayKind("greet", 4200), 700);
