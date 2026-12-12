@@ -98,9 +98,70 @@ fn open_app(path: String) -> Result<(), String> {
     }
 }
 
+/// 全屏 app 上也能看见吉伊：macOS 需要同时满足
+/// 1) collection behavior: canJoinAllSpaces | stationary | fullScreenAuxiliary
+/// 2) window level 高于全屏窗口（screenSaver 级别，和 Electron
+///    setAlwaysOnTop(true, "screen-saver") + visibleOnFullScreen 同一做法）
+/// 只靠 Tauri 的 alwaysOnTop（floating 级别）会被全屏 app 盖住。
+/// 通过 objc_msgSend 直接调 NSWindow，不新增依赖。
+#[cfg(target_os = "macos")]
+fn apply_fullscreen_presence(window: &WebviewWindow, on: bool) {
+    use std::ffi::{c_char, c_void};
+    #[link(name = "objc")]
+    extern "C" {
+        fn objc_msgSend(receiver: *mut c_void, sel: *mut c_void, ...) -> *mut c_void;
+        fn sel_registerName(name: *const c_char) -> *mut c_void;
+    }
+    type MsgSendUsize = unsafe extern "C" fn(*mut c_void, *mut c_void, usize) -> *mut c_void;
+    type MsgSendIsize = unsafe extern "C" fn(*mut c_void, *mut c_void, isize) -> *mut c_void;
+    let Ok(ns_window) = window.ns_window() else { return };
+    if ns_window.is_null() {
+        return;
+    }
+    unsafe {
+        let send_usize: MsgSendUsize = std::mem::transmute(objc_msgSend as *const ());
+        let send_isize: MsgSendIsize = std::mem::transmute(objc_msgSend as *const ());
+        // NSWindowCollectionBehavior 位: canJoinAllSpaces=1<<0, managed=1<<2,
+        // stationary=1<<4, ignoresCycle=1<<6, fullScreenAuxiliary=1<<8
+        let behavior: usize = if on {
+            (1 << 0) | (1 << 4) | (1 << 6) | (1 << 8)
+        } else {
+            1 << 2
+        };
+        send_usize(
+            ns_window,
+            sel_registerName(b"setCollectionBehavior:\0".as_ptr() as *const c_char),
+            behavior,
+        );
+        // NSWindowLevel: normal=0, screenSaver=1000
+        send_isize(
+            ns_window,
+            sel_registerName(b"setLevel:\0".as_ptr() as *const c_char),
+            if on { 1000 } else { 0 },
+        );
+        send_usize(
+            ns_window,
+            sel_registerName(b"setHidesOnDeactivate:\0".as_ptr() as *const c_char),
+            0,
+        );
+        send_usize(
+            ns_window,
+            sel_registerName(b"setCanHide:\0".as_ptr() as *const c_char),
+            if on { 0 } else { 1 },
+        );
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+fn apply_fullscreen_presence(_window: &WebviewWindow, _on: bool) {}
+
 #[tauri::command]
 fn set_always_on_top(window: WebviewWindow, on: bool) -> Result<(), String> {
-    window.set_always_on_top(on).map_err(|e| e.to_string())
+    window.set_always_on_top(on).map_err(|e| e.to_string())?;
+    let _ = window.set_visible_on_all_workspaces(on);
+    // 必须在 set_always_on_top 之后再抬原生 level，否则会被它降回 floating
+    apply_fullscreen_presence(&window, on);
+    Ok(())
 }
 
 /// 鼠标穿透：开启后点击会落到下面的窗口，靠菜单栏图标恢复。
@@ -159,10 +220,16 @@ pub fn run() {
             quit_app
         ])
         .setup(|app| {
+            // 辅助型 app：不占 Dock、不抢焦点，配合全屏辅助窗口行为
+            #[cfg(target_os = "macos")]
+            app.set_activation_policy(tauri::ActivationPolicy::Accessory);
             let window = app
                 .get_webview_window("main")
                 .expect("main window missing");
             move_to_bottom_right(&window);
+            let _ = window.set_always_on_top(true);
+            let _ = window.set_visible_on_all_workspaces(true);
+            apply_fullscreen_presence(&window, true);
 
             // 菜单栏图标：显示/恢复穿透/归位/退出
             let show = MenuItem::with_id(app, "show", "叫吉伊出来", true, None::<&str>)?;
@@ -181,6 +248,8 @@ pub fn run() {
                     "show" => {
                         if let Some(win) = app.get_webview_window("main") {
                             let _ = win.set_ignore_cursor_events(false);
+                            let _ = win.set_visible_on_all_workspaces(true);
+                            apply_fullscreen_presence(&win, true);
                             let _ = win.show();
                             let _ = win.set_focus();
                             let _ = app.emit("click-through-off", ());
