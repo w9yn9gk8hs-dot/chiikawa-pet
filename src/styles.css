@@ -313,6 +313,9 @@ input[type="range"]::-webkit-slider-thumb:hover{transform:scale(1.12)}
 .link-row .lname{width:56px;flex:none;display:grid;place-items:center;font-size:12px;font-weight:650;
   letter-spacing:.07em;background:linear-gradient(180deg,#fdf1f4,#fbe9ee);color:#cf7d97;border-radius:11px;
   border:1px solid #f6dde4}
+.setting .text-input{width:100%;box-sizing:border-box;border:1px solid #efe3e6;border-radius:11px;padding:7px 10px;font-size:12.5px;font-family:inherit;background:#fdfafb;color:var(--ink);outline:none;-webkit-user-select:text;user-select:text;transition:border-color .18s,box-shadow .18s}
+.setting .text-input:focus{border-color:#efc3d0;background:#fff;box-shadow:0 0 0 3.5px #fbe9ee}
+.link-row .lname-input{width:72px;flex:none;text-align:center;font-weight:650;color:#cf7d97;background:linear-gradient(180deg,#fdf1f4,#fbe9ee);border-color:#f6dde4}
 .link-row input{flex:1;min-width:0;border:1px solid #efe3e6;border-radius:11px;padding:7px 10px;
   font-size:11.5px;font-family:inherit;background:#fdfafb;color:var(--ink);outline:none;
   -webkit-user-select:text;user-select:text;transition:border-color .18s,box-shadow .18s}
