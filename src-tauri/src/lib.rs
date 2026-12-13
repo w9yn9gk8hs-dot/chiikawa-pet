@@ -327,7 +327,7 @@ fn set_input_active(window: WebviewWindow, active: bool) {
 #[cfg(target_os = "macos")]
 fn set_frame_atomic(window: &WebviewWindow, x: f64, y: f64, w: f64, h: f64) {
     let app = window.app_handle().clone();
-    let _ = app.run_on_main_thread(move || {
+    let _ = app.clone().run_on_main_thread(move || {
         use std::ffi::{c_char, c_void};
         #[repr(C)]
         #[derive(Clone, Copy)]
