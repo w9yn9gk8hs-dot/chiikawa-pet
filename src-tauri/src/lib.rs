@@ -9,6 +9,9 @@ static ALWAYS_ON_TOP: AtomicBool = AtomicBool::new(true);
 /// 正在打字（日记/聊天/设置输入框聚焦）：窗口 level 临时降到 floating，
 /// 否则 screenSaver(1000) 会把 macOS 输入法候选框压到面板后面看不清。
 static INPUT_ACTIVE: AtomicBool = AtomicBool::new(false);
+/// 透明 backing 只需设置一次：周期重申每 2 秒都重设背景/遍历 WKWebView
+/// 会触发整窗重绘，吉伊看起来闪一下。
+static BACKING_DONE: AtomicBool = AtomicBool::new(false);
 
 /// 打开链接（系统默认浏览器）。只允许 http/https，避免任意命令。
 #[tauri::command]
@@ -224,6 +227,11 @@ fn apply_fullscreen_presence_main(window: &WebviewWindow, on: bool) {
         send_isize(ns_window, sel(b"setLevel:\0"), level);
         send_bool(ns_window, sel(b"setHidesOnDeactivate:\0"), false);
         send_bool(ns_window, sel(b"setCanHide:\0"), !on);
+        // 透明 backing 只做一次（见 BACKING_DONE），周期重申只重申
+        // behavior/level/orderFront，不再触发整窗重绘闪烁。
+        if !BACKING_DONE.swap(true, Ordering::Relaxed) {
+        // 关掉窗口尺寸动画：扩/缩窗瞬间完成，不拉伸内容出重影。
+        send_isize(ns_window, sel(b"setAnimationBehavior:\0"), 2);
         // 透明 backing：扩窗瞬间新露出的区域不先画一层白底。
         // NSWindow 不透明/白背景 + WKWebView 默认 drawsBackground，
         // 是点开面板整窗闪白的原生侧原因，全部设成透明。
@@ -281,6 +289,7 @@ fn apply_fullscreen_presence_main(window: &WebviewWindow, on: bool) {
                     stack.push(send_index(subviews, sel(b"objectAtIndex:\0"), i));
                 }
             }
+        }
         }
         if on {
             // 不激活 app、不切换 Space 地把窗口带到最前（全屏 app 上也能看见）
