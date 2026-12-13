@@ -22,7 +22,7 @@ html,body{margin:0;height:100%;background:transparent;overflow:hidden;
   cursor:grab;opacity:var(--pet-opacity);touch-action:none}
 #stage:active{cursor:grabbing}
 #pet-wrap{position:absolute;left:50%;bottom:10px;width:calc(140px * var(--pet-scale));
-  transform:translateX(-50%);transform-origin:50% 96%;z-index:3;will-change:transform}
+  transform:translateX(-50%);transform-origin:50% 96%;z-index:3}
 #pet-img{display:block;width:100%;height:auto;pointer-events:none}
 #ground-shadow{position:absolute;left:50%;bottom:calc(4px * var(--pet-scale));width:calc(100px * var(--pet-scale));height:calc(14px * var(--pet-scale));
   transform:translateX(-50%);border-radius:50%;z-index:1;
@@ -125,17 +125,18 @@ html,body{margin:0;height:100%;background:transparent;overflow:hidden;
     linear-gradient(180deg,#ffffff 0%,#fffcfc 52%,#fdf7f8 100%);
   border:1px solid #f2e2e7;border-radius:26px;
   box-shadow:0 10px 28px rgba(105,78,88,.07),0 3px 10px rgba(105,78,88,.045),inset 0 1px 0 #fff;
-  padding:16px 16px 14px;z-index:10;scrollbar-width:none;
-  transition:opacity .18s ease;will-change:opacity,transform;contain:layout style}
-/* hidden 面板不 display:none：保持布局与图层预热（opacity:0 + 不挡点击），
-   点开时直接合成已画好的图层，不再整窗闪白；inert 由 JS 同步切换。 */
-.panel[hidden]{display:block!important;opacity:0;pointer-events:none}
-.panel:not([hidden]){animation:panel-in .24s cubic-bezier(.22,1,.36,1)}
+  padding:16px 16px 14px;z-index:10;scrollbar-width:none}
+/* hidden 面板必须 display:none：5 个面板全渲染（哪怕 opacity:0）会让
+   隐藏面板里的无限动画和大阴影图层一直参与合成，整机明显变卡；
+   切换时旧面板也立刻消失，不再和新面板叠出重影。防白闪靠 JS 先扩窗
+   再显示 + 原生透明 backing，不靠预热图层。 */
+.panel[hidden]{display:none!important}
+.panel:not([hidden]){animation:panel-in .16s cubic-bezier(.22,1,.36,1)}
 .panel::-webkit-scrollbar{display:none}
 .panel::before{content:"";position:absolute;inset:6px;border:1px solid rgba(240,214,222,.65);
   border-radius:21px;pointer-events:none}
 .panel>*{position:relative}
-@keyframes panel-in{from{opacity:0;transform:translate(-50%,8px) scale(.985)}to{opacity:1;transform:translate(-50%,0) scale(1)}}
+@keyframes panel-in{from{opacity:0;transform:translate(-50%,5px) scale(.992)}to{opacity:1;transform:translate(-50%,0) scale(1)}}
 
 /* 头部 hero */
 .panel-head{position:relative;display:flex;align-items:center;gap:12px;
@@ -601,9 +602,9 @@ input[type="range"]::-webkit-slider-thumb:hover{transform:scale(1.12)}
 #chew-cheeks i:first-child{left:12%}#chew-cheeks i:last-child{right:12%;animation-delay:.14s}
 @keyframes cheek-puff{0%,100%{transform:scale(.82)}45%{transform:scale(1.18)}}
 #pet-outfit,#feed-outfit{position:absolute;inset:0;pointer-events:none;z-index:4}
-#pet-outfit{transition:transform .14s linear;will-change:transform}
+#pet-outfit{transition:transform .14s linear}
 #pet-outfit svg,#feed-outfit svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
-.wear-layer{transform-origin:50% 52%;transition:transform .28s cubic-bezier(.22,1,.36,1);will-change:transform}
+.wear-layer{transform-origin:50% 52%;transition:transform .28s cubic-bezier(.22,1,.36,1)}
 [data-state="typing"] .wear-layer{transition:none}
 .mess{position:absolute;z-index:4;border:none;background:none;cursor:pointer;padding:4px;transition:all .35s cubic-bezier(.22,1,.36,1)}
 .mess:hover{transform:translateY(-2px) scale(1.05)}
