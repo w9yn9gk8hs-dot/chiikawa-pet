@@ -835,15 +835,12 @@ input[type="range"]::-webkit-slider-thumb:hover{transform:scale(1.12)}
 @keyframes play-pat{0%,100%{transform:translateX(-50%) scale(1,1) translateY(0)}
   35%{transform:translateX(-50%) scale(1.07,.9) translateY(4px)}
   65%{transform:translateX(-50%) scale(.98,1.03) translateY(-2px)}}
-.pat-hand{position:absolute;left:50%;top:34px;z-index:6;width:54px;height:40px;pointer-events:none;
-  transform:translateX(-50%);animation:pat-hand .85s cubic-bezier(.45,0,.35,1) 3}
-.pat-hand i{display:block;width:46px;height:34px;margin:auto;border-radius:46% 54% 48% 52%/62% 64% 38% 38%;
-  background:radial-gradient(circle at 38% 30%,#ffe9dd,#f8cdb8 70%,#efbda3);
-  box-shadow:0 6px 12px rgba(190,130,105,.28),inset 0 -5px 9px rgba(220,155,125,.35)}
-.pat-hand i::before{content:"";position:absolute;left:9px;top:-7px;width:36px;height:16px;
-  background:radial-gradient(circle 6px at 6px 10px,#f8cdb8 6px,transparent 7px),
-             radial-gradient(circle 6.5px at 17px 7px,#fad2bf 6.5px,transparent 7.5px),
-             radial-gradient(circle 6px at 28px 9px,#f8cdb8 6px,transparent 7px)}
-@keyframes pat-hand{0%,100%{transform:translateX(-50%) translateY(-16px) rotate(-5deg)}
-  35%{transform:translateX(-50%) translateY(9px) rotate(2deg)}
-  65%{transform:translateX(-50%) translateY(-8px) rotate(-3deg)}}
+
+/* 日记输入清晰可见：打开的面板在最上层，隐藏面板退到下层；
+   输入文字加深、光标粉色，输入区在日记纸之上 */
+.panel[hidden]{z-index:0}
+.panel:not([hidden]){z-index:20}
+.diary-page textarea{position:relative;z-index:2;color:#38332f;font-size:14px;
+  caret-color:#d98aa1;-webkit-text-fill-color:#38332f}
+.diary-page textarea::placeholder{color:#b7a89f;-webkit-text-fill-color:#b7a89f}
+#chat-input,.text-input{position:relative;z-index:2;color:#38332f;caret-color:#d98aa1}
