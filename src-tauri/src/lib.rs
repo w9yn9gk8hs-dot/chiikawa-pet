@@ -129,7 +129,7 @@ fn run_open(args: &[&str]) -> bool {
 }
 
 /// 全屏 app 上也能看见吉伊：macOS 需要同时满足
-/// 1) collection behavior: canJoinAllSpaces | stationary | fullScreenAuxiliary
+/// 1) collection behavior: canJoinAllSpaces | fullScreenAuxiliary（不加 stationary）
 /// 2) window level 高于全屏窗口（screenSaver 级别，和 Electron
 ///    setAlwaysOnTop(true, "screen-saver") + visibleOnFullScreen 同一做法）
 /// 只靠 Tauri 的 alwaysOnTop（floating 级别）会被全屏 app 盖住。
@@ -158,6 +158,9 @@ fn apply_fullscreen_presence_main(window: &WebviewWindow, on: bool) {
     extern "C" {
         fn objc_msgSend(receiver: *mut c_void, sel: *mut c_void, ...) -> *mut c_void;
         fn sel_registerName(name: *const c_char) -> *mut c_void;
+        fn objc_getClass(name: *const c_char) -> *mut c_void;
+        fn object_getClass(obj: *mut c_void) -> *mut c_void;
+        fn class_getName(cls: *mut c_void) -> *const c_char;
     }
     // 参数类型必须和 ObjC 签名严格一致：NSUInteger=usize、NSInteger=isize、
     // BOOL 是 1 字节的 signed char（arm64 上用 bool 传），无参方法不带参数。
@@ -165,6 +168,15 @@ fn apply_fullscreen_presence_main(window: &WebviewWindow, on: bool) {
     type MsgSendIsize = unsafe extern "C" fn(*mut c_void, *mut c_void, isize) -> *mut c_void;
     type MsgSendBool = unsafe extern "C" fn(*mut c_void, *mut c_void, bool) -> *mut c_void;
     type MsgSendVoid = unsafe extern "C" fn(*mut c_void, *mut c_void) -> *mut c_void;
+    type MsgSendId = unsafe extern "C" fn(*mut c_void, *mut c_void, *mut c_void) -> *mut c_void;
+    type MsgSendIdId =
+        unsafe extern "C" fn(*mut c_void, *mut c_void, *mut c_void, *mut c_void) -> *mut c_void;
+    type MsgSendBoolRet =
+        unsafe extern "C" fn(*mut c_void, *mut c_void, *mut c_void) -> bool;
+    type MsgSendUsizeRet = unsafe extern "C" fn(*mut c_void, *mut c_void) -> usize;
+    type MsgSendIndex = unsafe extern "C" fn(*mut c_void, *mut c_void, usize) -> *mut c_void;
+    type MsgSendBoolId = unsafe extern "C" fn(*mut c_void, *mut c_void, bool) -> *mut c_void;
+    type MsgSendStr = unsafe extern "C" fn(*mut c_void, *mut c_void, *const c_char) -> *mut c_void;
     let Ok(ns_window) = window.ns_window() else { return };
     if ns_window.is_null() {
         return;
@@ -174,40 +186,87 @@ fn apply_fullscreen_presence_main(window: &WebviewWindow, on: bool) {
         let send_isize: MsgSendIsize = std::mem::transmute(objc_msgSend as *const ());
         let send_bool: MsgSendBool = std::mem::transmute(objc_msgSend as *const ());
         let send_void: MsgSendVoid = std::mem::transmute(objc_msgSend as *const ());
+        let send_id: MsgSendId = std::mem::transmute(objc_msgSend as *const ());
+        let send_id_id: MsgSendIdId = std::mem::transmute(objc_msgSend as *const ());
+        let send_bool_ret: MsgSendBoolRet = std::mem::transmute(objc_msgSend as *const ());
+        let send_usize_ret: MsgSendUsizeRet = std::mem::transmute(objc_msgSend as *const ());
+        let send_index: MsgSendIndex = std::mem::transmute(objc_msgSend as *const ());
+        let send_bool_id: MsgSendBoolId = std::mem::transmute(objc_msgSend as *const ());
+        let send_str: MsgSendStr = std::mem::transmute(objc_msgSend as *const ());
+        let sel = |name: &[u8]| sel_registerName(name.as_ptr() as *const c_char);
         // NSWindowCollectionBehavior 位: canJoinAllSpaces=1<<0, managed=1<<2,
-        // stationary=1<<4, ignoresCycle=1<<6, fullScreenAuxiliary=1<<8
-        let behavior: usize = if on {
-            (1 << 0) | (1 << 4) | (1 << 6) | (1 << 8)
+        // fullScreenAuxiliary=1<<8。
+        // ⚠️ 不要加 stationary(1<<4)/ignoresCycle(1<<6)：stationary 是桌面
+        // 小组件那种「钉在原地不随 Space 走」的行为，和 canJoinAllSpaces 叠加
+        // 会让窗口留在桌面 Space，进全屏 app 就看不见（Electron 的
+        // visibleOnFullScreen 也只用 canJoinAllSpaces|fullScreenAuxiliary）。
+        let behavior: usize = if on { (1 << 0) | (1 << 8) } else { 1 << 2 };
+        send_usize(ns_window, sel(b"setCollectionBehavior:\0"), behavior);
+        // NSWindowLevel: normal=0, screenSaver=1000（高于全屏窗口）
+        send_isize(ns_window, sel(b"setLevel:\0"), if on { 1000 } else { 0 });
+        send_bool(ns_window, sel(b"setHidesOnDeactivate:\0"), false);
+        send_bool(ns_window, sel(b"setCanHide:\0"), !on);
+        // 透明 backing：扩窗瞬间新露出的区域不先画一层白底。
+        // NSWindow 不透明/白背景 + WKWebView 默认 drawsBackground，
+        // 是点开面板整窗闪白的原生侧原因，全部设成透明。
+        send_bool(ns_window, sel(b"setOpaque:\0"), false);
+        send_bool(ns_window, sel(b"setHasShadow:\0"), false);
+        let ns_color = objc_getClass(b"NSColor\0".as_ptr() as *const c_char);
+        let clear_color = if ns_color.is_null() {
+            std::ptr::null_mut()
         } else {
-            1 << 2
+            send_void(ns_color, sel(b"clearColor\0"))
         };
-        send_usize(
-            ns_window,
-            sel_registerName(b"setCollectionBehavior:\0".as_ptr() as *const c_char),
-            behavior,
-        );
-        // NSWindowLevel: normal=0, screenSaver=1000
-        send_isize(
-            ns_window,
-            sel_registerName(b"setLevel:\0".as_ptr() as *const c_char),
-            if on { 1000 } else { 0 },
-        );
-        send_bool(
-            ns_window,
-            sel_registerName(b"setHidesOnDeactivate:\0".as_ptr() as *const c_char),
-            false,
-        );
-        send_bool(
-            ns_window,
-            sel_registerName(b"setCanHide:\0".as_ptr() as *const c_char),
-            !on,
-        );
+        if !clear_color.is_null() {
+            send_id(ns_window, sel(b"setBackgroundColor:\0"), clear_color);
+        }
+        // 遍历 contentView 子树找到 WKWebView，关掉它的背景绘制
+        // （wry 透明窗口同款 KVC drawsBackground=NO，只对 WKWebView 做，
+        // 对普通 NSView 用未知 key 会抛异常）。
+        let content = send_void(ns_window, sel(b"contentView\0"));
+        let mut stack: Vec<*mut c_void> = vec![content];
+        let mut visited = 0usize;
+        while let Some(view) = stack.pop() {
+            if view.is_null() || visited >= 128 {
+                continue;
+            }
+            visited += 1;
+            let cls_name = class_getName(object_getClass(view));
+            let is_webview = !cls_name.is_null()
+                && std::ffi::CStr::from_ptr(cls_name)
+                    .to_string_lossy()
+                    .contains("WKWebView");
+            if is_webview {
+                let ns_number = objc_getClass(b"NSNumber\0".as_ptr() as *const c_char);
+                let ns_string = objc_getClass(b"NSString\0".as_ptr() as *const c_char);
+                if !ns_number.is_null() && !ns_string.is_null() {
+                    let no = send_bool_id(ns_number, sel(b"numberWithBool:\0"), false);
+                    let key = send_str(
+                        ns_string,
+                        sel(b"stringWithUTF8String:\0"),
+                        b"drawsBackground\0".as_ptr() as *const c_char,
+                    );
+                    if !no.is_null() && !key.is_null() {
+                        send_id_id(view, sel(b"setValue:forKey:\0"), no, key);
+                    }
+                }
+                if !clear_color.is_null()
+                    && send_bool_ret(view, sel(b"respondsToSelector:\0"), sel(b"setUnderPageBackgroundColor:\0"))
+                {
+                    send_id(view, sel(b"setUnderPageBackgroundColor:\0"), clear_color);
+                }
+            }
+            let subviews = send_void(view, sel(b"subviews\0"));
+            if !subviews.is_null() {
+                let count = send_usize_ret(subviews, sel(b"count\0")).min(64);
+                for i in 0..count {
+                    stack.push(send_index(subviews, sel(b"objectAtIndex:\0"), i));
+                }
+            }
+        }
         if on {
             // 不激活 app、不切换 Space 地把窗口带到最前（全屏 app 上也能看见）
-            send_void(
-                ns_window,
-                sel_registerName(b"orderFrontRegardless\0".as_ptr() as *const c_char),
-            );
+            send_void(ns_window, sel(b"orderFrontRegardless\0"));
         }
     }
 }
@@ -348,6 +407,7 @@ pub fn run() {
                 move_to_bottom_right(&window);
                 let _ = window.set_always_on_top(true);
                 let _ = window.set_visible_on_all_workspaces(true);
+                let _ = window.show();
                 apply_fullscreen_presence(&window, true);
             }
 
