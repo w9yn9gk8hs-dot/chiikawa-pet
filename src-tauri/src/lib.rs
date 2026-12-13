@@ -321,6 +321,48 @@ fn set_input_active(window: WebviewWindow, active: bool) {
     }
 }
 
+/// 一次性改窗口位置+尺寸（Cocoa 坐标：左下原点、单位 pt），主线程执行。
+/// display:NO 表示先不强制重绘，等 webview 按新尺寸画好再一起呈现，
+/// 避免扩/缩窗中间帧把吉伊拉伸/移位出重影。
+#[cfg(target_os = "macos")]
+fn set_frame_atomic(window: &WebviewWindow, x: f64, y: f64, w: f64, h: f64) {
+    let app = window.app_handle().clone();
+    let _ = app.run_on_main_thread(move || {
+        use std::ffi::{c_char, c_void};
+        #[repr(C)]
+        #[derive(Clone, Copy)]
+        struct NSRect {
+            x: f64,
+            y: f64,
+            w: f64,
+            h: f64,
+        }
+        #[link(name = "objc")]
+        extern "C" {
+            fn objc_msgSend(receiver: *mut c_void, sel: *mut c_void, ...) -> *mut c_void;
+            fn sel_registerName(name: *const c_char) -> *mut c_void;
+        }
+        type MsgSendFrame = unsafe extern "C" fn(*mut c_void, *mut c_void, NSRect, bool) -> *mut c_void;
+        if let Some(win) = app.get_webview_window("main") {
+            if let Ok(ns_window) = win.ns_window() {
+                if !ns_window.is_null() {
+                    let send_frame: MsgSendFrame =
+                        unsafe { std::mem::transmute(objc_msgSend as *const ()) };
+                    let sel = unsafe {
+                        sel_registerName(b"setFrame:display:\0".as_ptr() as *const c_char)
+                    };
+                    unsafe {
+                        send_frame(ns_window, sel, NSRect { x, y, w, h }, false);
+                    }
+                }
+            }
+        }
+    });
+}
+
+#[cfg(not(target_os = "macos"))]
+fn set_frame_atomic(_window: &WebviewWindow, _x: f64, _y: f64, _w: f64, _h: f64) {}
+
 /// 动态窗口尺寸：面板没打开时窗口只包住吉伊（+气泡），透明区域不再挡住
 /// 下面 app 的点击（如调节声音）；点开菜单才扩到面板大小。
 /// 扩/缩都以窗口底部中心为锚点（吉伊在底部居中），位置不跳；
@@ -361,12 +403,25 @@ fn set_panel_expanded(window: WebviewWindow, expanded: bool, scale: f64) -> Resu
         x = if max_x >= mp.x { x.clamp(mp.x, max_x) } else { mp.x };
         y = if max_y >= mp.y { y.clamp(mp.y, max_y) } else { mp.y };
     }
-    window
-        .set_size(LogicalSize::new(w, h))
-        .map_err(|e| e.to_string())?;
-    window
-        .set_position(PhysicalPosition::new(x, y))
-        .map_err(|e| e.to_string())?;
+    // 原子改 frame：set_size + set_position 分两步时，中间有一帧窗口
+    // 已经变大但位置还没挪，吉伊会跳一下叠出重影——这就是面板开合时
+    // 吉伊闪一下的原因。改成一次 setFrame:display: 同时改位置和尺寸。
+    let primary_h = window
+        .primary_monitor()
+        .ok()
+        .flatten()
+        .map(|m| m.size().height as f64);
+    match primary_h {
+        Some(ph) => set_frame_atomic(&window, x as f64 / sf, (ph - y as f64 - new_h as f64) / sf, w, h),
+        None => {
+            window
+                .set_size(LogicalSize::new(w, h))
+                .map_err(|e| e.to_string())?;
+            window
+                .set_position(PhysicalPosition::new(x, y))
+                .map_err(|e| e.to_string())?;
+        }
+    }
     // 尺寸变化后重申全屏辅助层级，避免被 macOS 重排降级
     if ALWAYS_ON_TOP.load(Ordering::Relaxed) {
         apply_fullscreen_presence(&window, true);
