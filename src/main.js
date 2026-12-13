@@ -1143,13 +1143,12 @@ function feedFood(food) {
 }
 
 /* 陪玩：每个游戏一套独立动作——追球跑跳 / 唱歌摇摆+音符 /
-   躲猫猫缩进床边再探头 / 摸摸头压扁回弹+手掌落下；不用旧帧 */
+   躲猫猫缩进床边再探头 / 摸摸头压扁回弹+爱心；不用旧帧 */
 let playTimers = [];
 function clearPlay(wrap, pet) {
   playTimers.forEach(clearTimeout); playTimers = [];
   wrap.classList.remove("playing", "happy", "play-chase", "play-sing", "play-peek", "play-pat");
   const ball = $("#play-ball"); if (ball) ball.hidden = true;
-  const hand = $("#pat-hand"); if (hand) hand.hidden = true;
   const notes = $("#play-notes"); if (notes) notes.classList.remove("on");
   if (pet) setFeedPose(pet, "assets/pose-idle.png", "idle");
 }
@@ -1197,10 +1196,8 @@ document.querySelectorAll("[data-play]").forEach((b) =>
       }, 2700);
       playLater(() => clearPlay(wrap, pet), 4000);
     } else {
-      // 摸摸头：手掌从上方落下轻按，吉伊压扁又回弹、闭眼享受（待机帧+爱心）
+      // 摸摸头：吉伊压扁又回弹（待机帧+爱心），不画手掌
       setFeedPose(pet, "assets/pose-idle.png", "idle");
-      const hand = $("#pat-hand"); hand.hidden = false;
-      hand.style.animation = "none"; void hand.offsetWidth; hand.style.animation = "";
       wrap.classList.add("play-pat");
       spawnHearts(4);
       feedBubble("嗯…{称呼}的手暖暖的…");
@@ -1538,6 +1535,19 @@ window.addEventListener("message", (e) => {
     manualUntil = Date.now() + 12000;
     setState(d.action, { duration: d.action === "idle" ? 0 : d.action === "sleep" ? 25000 : 10000 });
   }
+});
+
+/* 输入框聚焦时通知原生降窗口 level，输入法候选框不再被面板盖住 */
+const isTextField = (el) => !!el && (el.tagName === "TEXTAREA" ||
+  (el.tagName === "INPUT" && ["text", "number", ""].includes(el.type || "")));
+document.addEventListener("focusin", (e) => {
+  if (isTextField(e.target) && invoke) invoke("set_input_active", { active: true }).catch(() => {});
+});
+document.addEventListener("focusout", () => {
+  setTimeout(() => {
+    if (!isTextField(document.activeElement) && invoke)
+      invoke("set_input_active", { active: false }).catch(() => {});
+  }, 60);
 });
 
 /* ---------------- 启动 ---------------- */
