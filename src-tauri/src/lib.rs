@@ -134,16 +134,37 @@ fn run_open(args: &[&str]) -> bool {
 ///    setAlwaysOnTop(true, "screen-saver") + visibleOnFullScreen 同一做法）
 /// 只靠 Tauri 的 alwaysOnTop（floating 级别）会被全屏 app 盖住。
 /// 通过 objc_msgSend 直接调 NSWindow，不新增依赖。
+/// ⚠️ NSWindow 的所有方法都必须在主线程调用，AppKit 不是线程安全的。
+/// 周期重申线程、命令、菜单事件都会走到这里，所以统一派发到主线程再
+/// 碰 objc；之前周期线程直接在后台线程 objc_msgSend 操作 NSWindow，
+/// 是启动后几秒就崩（点 Reopen 立刻消失）的主要嫌疑。
 #[cfg(target_os = "macos")]
 fn apply_fullscreen_presence(window: &WebviewWindow, on: bool) {
+    let app = window.app_handle().clone();
+    let app_in_closure = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        // 在主线程里重新取窗口，避免跨线程持有裸 NSWindow 指针；
+        // 窗口已销毁时直接跳过，不碰野指针。
+        if let Some(win) = app_in_closure.get_webview_window("main") {
+            apply_fullscreen_presence_main(&win, on);
+        }
+    });
+}
+
+#[cfg(target_os = "macos")]
+fn apply_fullscreen_presence_main(window: &WebviewWindow, on: bool) {
     use std::ffi::{c_char, c_void};
     #[link(name = "objc")]
     extern "C" {
         fn objc_msgSend(receiver: *mut c_void, sel: *mut c_void, ...) -> *mut c_void;
         fn sel_registerName(name: *const c_char) -> *mut c_void;
     }
+    // 参数类型必须和 ObjC 签名严格一致：NSUInteger=usize、NSInteger=isize、
+    // BOOL 是 1 字节的 signed char（arm64 上用 bool 传），无参方法不带参数。
     type MsgSendUsize = unsafe extern "C" fn(*mut c_void, *mut c_void, usize) -> *mut c_void;
     type MsgSendIsize = unsafe extern "C" fn(*mut c_void, *mut c_void, isize) -> *mut c_void;
+    type MsgSendBool = unsafe extern "C" fn(*mut c_void, *mut c_void, bool) -> *mut c_void;
+    type MsgSendVoid = unsafe extern "C" fn(*mut c_void, *mut c_void) -> *mut c_void;
     let Ok(ns_window) = window.ns_window() else { return };
     if ns_window.is_null() {
         return;
@@ -151,6 +172,8 @@ fn apply_fullscreen_presence(window: &WebviewWindow, on: bool) {
     unsafe {
         let send_usize: MsgSendUsize = std::mem::transmute(objc_msgSend as *const ());
         let send_isize: MsgSendIsize = std::mem::transmute(objc_msgSend as *const ());
+        let send_bool: MsgSendBool = std::mem::transmute(objc_msgSend as *const ());
+        let send_void: MsgSendVoid = std::mem::transmute(objc_msgSend as *const ());
         // NSWindowCollectionBehavior 位: canJoinAllSpaces=1<<0, managed=1<<2,
         // stationary=1<<4, ignoresCycle=1<<6, fullScreenAuxiliary=1<<8
         let behavior: usize = if on {
@@ -169,35 +192,21 @@ fn apply_fullscreen_presence(window: &WebviewWindow, on: bool) {
             sel_registerName(b"setLevel:\0".as_ptr() as *const c_char),
             if on { 1000 } else { 0 },
         );
-        send_usize(
+        send_bool(
             ns_window,
             sel_registerName(b"setHidesOnDeactivate:\0".as_ptr() as *const c_char),
-            0,
+            false,
         );
-        send_usize(
+        send_bool(
             ns_window,
             sel_registerName(b"setCanHide:\0".as_ptr() as *const c_char),
-            if on { 0 } else { 1 },
-        );
-        // 不随关闭释放；全屏 Space 里也要能被拖动
-        send_usize(
-            ns_window,
-            sel_registerName(b"setReleasedWhenClosed:\0".as_ptr() as *const c_char),
-            0,
-        );
-        send_usize(
-            ns_window,
-            sel_registerName(b"setMovable:\0".as_ptr() as *const c_char),
-            1,
+            !on,
         );
         if on {
             // 不激活 app、不切换 Space 地把窗口带到最前（全屏 app 上也能看见）
-            let send_void: MsgSendUsize =
-                std::mem::transmute(objc_msgSend as *const ());
             send_void(
                 ns_window,
                 sel_registerName(b"orderFrontRegardless\0".as_ptr() as *const c_char),
-                0,
             );
         }
     }
@@ -222,7 +231,9 @@ fn set_always_on_top(window: WebviewWindow, on: bool) -> Result<(), String> {
 /// 展开后若超出当前显示器则夹回屏幕内，保证面板完整可见。
 #[tauri::command]
 fn set_panel_expanded(window: WebviewWindow, expanded: bool, scale: f64) -> Result<(), String> {
-    let scale = scale.clamp(0.55, 1.5);
+    // 前端存档异常时 scale 可能是 NaN/无穷，先消毒再 clamp，
+    // 避免把 NaN 尺寸喂给原生窗口。
+    let scale = if scale.is_finite() { scale } else { 1.0 }.clamp(0.55, 1.5);
     // 折叠尺寸随桌宠大小缩放：宽度留气泡/蹦跳横移，高度留气泡在头顶
     let (w, h) = if expanded {
         (400.0, 720.0)
@@ -230,15 +241,16 @@ fn set_panel_expanded(window: WebviewWindow, expanded: bool, scale: f64) -> Resu
         ((150.0 * scale + 100.0).max(264.0), (150.0 * scale + 124.0).max(264.0))
     };
     let sf = window.scale_factor().unwrap_or(1.0);
+    let sf = if sf.is_finite() && sf > 0.0 { sf } else { 1.0 };
     let cur_pos = window.outer_position().map_err(|e| e.to_string())?;
     let cur_size = window.outer_size().map_err(|e| e.to_string())?;
-    let new_w = (w * sf).round() as i32;
-    let new_h = (h * sf).round() as i32;
-    // 锚点：当前窗口底部中心
-    let anchor_cx = cur_pos.x + cur_size.width as i32 / 2;
-    let anchor_bottom = cur_pos.y + cur_size.height as i32;
-    let mut x = anchor_cx - new_w / 2;
-    let mut y = anchor_bottom - new_h;
+    let new_w = ((w * sf).round() as i32).max(1);
+    let new_h = ((h * sf).round() as i32).max(1);
+    // 锚点：当前窗口底部中心（饱和运算，极端坐标也不溢出 panic）
+    let anchor_cx = cur_pos.x.saturating_add(cur_size.width as i32 / 2);
+    let anchor_bottom = cur_pos.y.saturating_add(cur_size.height as i32);
+    let mut x = anchor_cx.saturating_sub(new_w / 2);
+    let mut y = anchor_bottom.saturating_sub(new_h);
     // 夹回当前显示器内（吉伊贴边时展开面板也不能跑出屏幕）
     let monitor = window
         .current_monitor()
@@ -248,8 +260,8 @@ fn set_panel_expanded(window: WebviewWindow, expanded: bool, scale: f64) -> Resu
     if let Some(m) = monitor {
         let mp = m.position();
         let ms = m.size();
-        let max_x = mp.x + ms.width as i32 - new_w;
-        let max_y = mp.y + ms.height as i32 - new_h;
+        let max_x = mp.x.saturating_add(ms.width as i32).saturating_sub(new_w);
+        let max_y = mp.y.saturating_add(ms.height as i32).saturating_sub(new_h);
         x = if max_x >= mp.x { x.clamp(mp.x, max_x) } else { mp.x };
         y = if max_y >= mp.y { y.clamp(mp.y, max_y) } else { mp.y };
     }
@@ -303,11 +315,15 @@ fn quit_app(app: AppHandle) {
 /// 前端仍可用窗口内按键和菜单点播演示动画。
 fn spawn_key_listener(app: AppHandle) {
     std::thread::spawn(move || {
-        let _ = rdev::listen(move |event| {
-            if let rdev::EventType::KeyPress(_) = event.event_type {
-                let _ = app.emit("global-key", ());
-            }
-        });
+        // 没开辅助功能权限时 rdev 在 macOS 上可能直接 panic/abort，
+        // 兜住 panic 让它只损失全局按键同步，绝不拖垮整个桌宠。
+        let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
+            let _ = rdev::listen(move |event| {
+                if let rdev::EventType::KeyPress(_) = event.event_type {
+                    let _ = app.emit("global-key", ());
+                }
+            });
+        }));
     });
 }
 
@@ -326,27 +342,28 @@ pub fn run() {
             // 辅助型 app：不占 Dock、不抢焦点，配合全屏辅助窗口行为
             #[cfg(target_os = "macos")]
             app.set_activation_policy(tauri::ActivationPolicy::Accessory);
-            let window = app
-                .get_webview_window("main")
-                .expect("main window missing");
-            move_to_bottom_right(&window);
-            let _ = window.set_always_on_top(true);
-            let _ = window.set_visible_on_all_workspaces(true);
-            apply_fullscreen_presence(&window, true);
+            // 启动路径绝不 expect/panic：任何一步失败都降级继续，
+            // 避免陷入「点 Reopen 立刻消失」的崩溃循环。
+            if let Some(window) = app.get_webview_window("main") {
+                move_to_bottom_right(&window);
+                let _ = window.set_always_on_top(true);
+                let _ = window.set_visible_on_all_workspaces(true);
+                apply_fullscreen_presence(&window, true);
+            }
 
-            // 菜单栏图标：显示/恢复穿透/归位/退出
-            let show = MenuItem::with_id(app, "show", "叫吉伊出来", true, None::<&str>)?;
-            let reset = MenuItem::with_id(app, "reset", "回到右下角", true, None::<&str>)?;
-            let quit = MenuItem::with_id(app, "quit", "退出桌宠", true, None::<&str>)?;
-            let menu = Menu::with_items(app, &[&show, &reset, &quit])?;
-            let icon = app
-                .default_window_icon()
-                .cloned()
-                .expect("app icon missing");
-            TrayIconBuilder::with_id("chiikawa-tray")
-                .icon(icon)
-                .menu(&menu)
-                .tooltip("吉伊桌宠")
+            // 菜单栏图标：显示/恢复穿透/归位/退出（建不出来也不影响桌宠本体）
+            let tray_result = (|| -> Result<(), Box<dyn std::error::Error>> {
+                let show = MenuItem::with_id(app, "show", "叫吉伊出来", true, None::<&str>)?;
+                let reset = MenuItem::with_id(app, "reset", "回到右下角", true, None::<&str>)?;
+                let quit = MenuItem::with_id(app, "quit", "退出桌宠", true, None::<&str>)?;
+                let menu = Menu::with_items(app, &[&show, &reset, &quit])?;
+                let mut builder = TrayIconBuilder::with_id("chiikawa-tray")
+                    .menu(&menu)
+                    .tooltip("吉伊桌宠");
+                if let Some(icon) = app.default_window_icon().cloned() {
+                    builder = builder.icon(icon);
+                }
+                builder
                 .on_menu_event(|app, event| match event.id.as_ref() {
                     "show" => {
                         if let Some(win) = app.get_webview_window("main") {
@@ -368,6 +385,9 @@ pub fn run() {
                     _ => {}
                 })
                 .build(app)?;
+                Ok(())
+            })();
+            let _ = tray_result;
 
             // 周期重申全屏辅助行为：进入/退出全屏 Space 后 macOS 有时会
             // 重排窗口层级，重申 collection behavior + level + orderFront
@@ -380,7 +400,8 @@ pub fn run() {
                         continue;
                     }
                     if let Some(win) = handle.get_webview_window("main") {
-                        let _ = win.set_visible_on_all_workspaces(true);
+                        // 只派发到主线程重申（apply 内部 run_on_main_thread），
+                        // 后台线程绝不直接碰 NSWindow / 窗口原生方法。
                         apply_fullscreen_presence(&win, true);
                     }
                 });
@@ -390,5 +411,5 @@ pub fn run() {
             Ok(())
         })
         .run(tauri::generate_context!())
-        .expect("error while running 吉伊桌宠");
+        .unwrap_or_else(|e| eprintln!("吉伊桌宠运行出错: {e}"));
 }
