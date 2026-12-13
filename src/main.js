@@ -23,47 +23,70 @@ const store = {
   }
 };
 
-/* apps = 按 app 名打开的兜底顺序（Rust 依次试 /Applications、~/Applications，
-   都找不到再 open -a <app名>，由 macOS 自己找已注册的应用） */
-const DEFAULT_LINKS = [
-  { name: "酒馆", path: "/Applications/SillyTavern.app", apps: ["SillyTavern"] },
-  { name: "VEIL", path: "~/Applications/VEIL.app", apps: ["VEIL"] },
-  { name: "记账", path: "/Applications/记账.app", apps: ["记账", "记账网页版"] }
+/* 称呼与快捷打开：
+   - 新用户（还没有存档）：称呼默认「主人」，快捷打开是 3 个空位，自己在设置里填名称和应用路径。
+   - 已有存档（老用户）：原样保留——存档里没有称呼字段时按原来的称呼迁移，
+     已填的快捷名称/路径/apps 兜底名都不动；只有旧版网址/HTML 路径
+     （打开会进浏览器）按名称换成 /Applications/<名称>.app。
+   台词里的 {称呼} 是占位符，显示时替换成 settings.title。 */
+const EMPTY_LINKS = () => [
+  { name: "", path: "", apps: [] },
+  { name: "", path: "", apps: [] },
+  { name: "", path: "", apps: [] }
 ];
+const savedSettings = store.get("settings", null);
+const hasSavedSettings = !!(savedSettings && typeof savedSettings === "object" && !Array.isArray(savedSettings));
 const settings = Object.assign(
-  { size: 1, opacity: 1, speech: 1, alwaysTop: true, water: false, sound: true, waterMins: 45, pomoMins: 25, restMins: 5, timerMins: 10, links: DEFAULT_LINKS },
-  store.get("settings", {})
+  { size: 1, opacity: 1, speech: 1, alwaysTop: true, water: false, sound: true,
+    waterMins: 45, pomoMins: 25, restMins: 5, timerMins: 10,
+    title: hasSavedSettings ? "妈咪" : "主人", links: EMPTY_LINKS() },
+  hasSavedSettings ? savedSettings : {}
 );
-/* 快捷打开迁移：旧版网址、记账旧 HTML（会进浏览器）一律换成 app；
-   用户自己改过的 app 路径保留，apps 兜底名始终带上（设置里可改 app 路径） */
-settings.links = DEFAULT_LINKS.map((d) => {
-  const old = (settings.links || []).find((l) => l.name === d.name);
-  const keep = old && old.path && !/^https?:\/\//.test(old.path) && !/\.html?$/i.test(old.path);
-  return { name: d.name, path: keep ? old.path : d.path, apps: d.apps.slice() };
+function cleanTitle(v) {
+  const t = String(v == null ? "" : v).replace(/[<>&"'`]/g, "").trim().slice(0, 12);
+  return t || "主人";
+}
+settings.title = cleanTitle(settings.title);
+function ownerTitle() { return cleanTitle(settings.title); }
+function withTitle(text) { return String(text).split("{称呼}").join(ownerTitle()); }
+settings.links = (Array.isArray(settings.links) ? settings.links : EMPTY_LINKS()).map((l) => {
+  const link = (l && typeof l === "object") ? l : {};
+  const name = String(link.name || "").trim();
+  let path = String(link.path || "").trim();
+  let apps = Array.isArray(link.apps) ? link.apps.filter((a) => typeof a === "string" && a.trim()) : [];
+  if (path && (/^https?:\/\//.test(path) || /\.html?$/i.test(path))) {
+    // 旧存档的网址/HTML 路径：按名称换成 app 路径，名称和兜底名保留
+    path = name ? "/Applications/" + name + ".app" : "";
+    if (name && !apps.includes(name)) apps = [name].concat(apps);
+    if (name && !apps.includes(name + "网页版")) apps.push(name + "网页版");
+  }
+  return { name, path, apps };
 });
+while (settings.links.length < 3) settings.links.push({ name: "", path: "", apps: [] });
 function saveSettings() { store.set("settings", settings); }
+saveSettings(); // 把迁移后的称呼/快捷（或新用户默认值）落盘，之后不再迁移
 
 /* ---------------- 台词库（吉伊语气：软软短短，跟着状态走） ---------------- */
 const LINES = {
   idle: [
-    "那个…妈咪在忙吗…",
+    "那个…{称呼}在忙吗…",
     "嗯…吉伊在这里哦",
-    "妈咪…要不要休息一下…",
+    "{称呼}…要不要休息一下…",
     "呜…好安静呀",
-    "那个那个…吉伊陪着妈咪",
-    "啊…！妈咪看吉伊了",
+    "那个那个…吉伊陪着{称呼}",
+    "啊…！{称呼}看吉伊了",
     "嗯嗯…今天也要加油…",
-    "妈咪…喝水了吗…",
+    "{称呼}…喝水了吗…",
     "吉伊…乖乖的哦",
     "那个…想吃点甜甜的…"
   ],
   typing: [
-    "嗯…嗯！妈咪好厉害",
+    "嗯…嗯！{称呼}好厉害",
     "哒哒哒…吉伊也敲",
     "那个…代码在长大…",
-    "嗯！跟上妈咪了",
+    "嗯！跟上{称呼}了",
     "呜…好快好快",
-    "妈咪…吉伊帮你敲一半…"
+    "{称呼}…吉伊帮你敲一半…"
   ],
   think: [
     "那个…那个…",
@@ -73,14 +96,14 @@ const LINES = {
   ],
   sleep: [
     "呼…呼…",
-    "嗯…梦到妈咪了…",
+    "嗯…梦到{称呼}了…",
     "那个…再睡一小会儿…",
     "呼…甜甜的梦…"
   ],
   sing: [
     "啦…啦啦…♪",
     "嗯哼哼…♪",
-    "那个…唱给妈咪听…♪",
+    "那个…唱给{称呼}听…♪",
     "啦啦…啦…♪"
   ],
   hop: [
@@ -91,24 +114,24 @@ const LINES = {
   ],
   poke: [
     "啊…！痒痒的",
-    "嗯…妈咪戳吉伊了",
+    "嗯…{称呼}戳吉伊了",
     "那个…再戳一下…？",
     "呜…脸软软的哦"
   ],
   water: [
-    "妈咪…喝口水吧…",
+    "{称呼}…喝口水吧…",
     "那个…吉伊也渴了…",
     "嗯…休息一下眼睛…"
   ],
   pomoDone: [
     "啊…！时间到啦",
-    "妈咪…休息一下吧…",
+    "{称呼}…休息一下吧…",
     "嗯！专注完了…好棒"
   ],
   greet: [
-    "啊…！妈咪来了",
-    "那个…吉伊等妈咪好久了",
-    "嗯…今天也陪着妈咪"
+    "啊…！{称呼}来了",
+    "那个…吉伊等{称呼}好久了",
+    "嗯…今天也陪着{称呼}"
   ]
 };
 let lastLine = "";
@@ -119,7 +142,7 @@ function pickLine(kind) {
     while (line === lastLine) line = pool[Math.floor(Math.random() * pool.length)];
   }
   lastLine = line;
-  return line;
+  return withTitle(line);
 }
 
 /* ---------------- 气泡 ---------------- */
@@ -138,7 +161,7 @@ function placeBubble() {
 (function bubbleLoop() { if (bubble.classList.contains("show")) placeBubble(); requestAnimationFrame(bubbleLoop); })();
 function say(text, ms) {
   if (!document.querySelector(".panel:not([hidden])")) {
-    bubbleText.textContent = text;
+    bubbleText.textContent = withTitle(text);
     placeBubble();
     bubble.classList.add("show");
   }
@@ -156,7 +179,7 @@ let manualUntil = 0;        // 点播动作的保护期
 let sleepEnteredAt = 0;
 
 const STATUS_TEXT = {
-  idle: "陪妈咪中…", typing: "跟妈咪一起敲…", sleep: "在小窝里睡着了…",
+  idle: "陪{称呼}中…", typing: "跟{称呼}一起敲…", sleep: "在小窝里睡着了…",
   hop: "蹦蹦跳跳中…", sing: "小声唱歌中…", think: "思考中…"
 };
 
@@ -265,7 +288,7 @@ function setState(next, opts) {
   if (next === "typing") { stopHop(); startTypingFrames(); }
   else if (next === "hop") { stopTypingFrames(); petImg.src = HOP_FRAMES[0]; startHop(); }
   else { stopTypingFrames(); stopHop(); showPose(next); }
-  $("#menu-status").textContent = STATUS_TEXT[next] || "陪妈咪中…";
+  $("#menu-status").textContent = withTitle(STATUS_TEXT[next] || "陪{称呼}中…");
   try { renderOutfit(); } catch (e) { /* 游戏数据尚未初始化时跳过，启动渲染会补上 */ }
   if (opts.say !== false) sayKind(next);
   clearTimeout(stateTimer);
@@ -375,7 +398,7 @@ window.addEventListener("mouseup", () => {
   stage.classList.add("poked");
   if (state === "sleep") {
     setState("idle", { say: false });
-    say("嗯…妈咪叫吉伊了…？");
+    say("嗯…{称呼}叫吉伊了…？");
   } else {
     sayKind("poke"); playSound("pop"); progressTask("poke");
   }
@@ -448,24 +471,36 @@ document.querySelectorAll("[data-act]").forEach((b) =>
     showPanel(null);
   }));
 
-/* 快捷打开 */
+/* 快捷打开：只显示已填写的；新用户默认全空，去设置里填名称和应用路径 */
 function renderQuickLinks() {
   const box = $("#quick-links");
   box.innerHTML = "";
-  settings.links.forEach((link) => {
+  const filled = settings.links.filter((link) => link.name || link.path);
+  if (!filled.length) {
     const btn = document.createElement("button");
     btn.className = "chip";
-    btn.textContent = link.name;
+    btn.textContent = "去设置里添加";
+    btn.addEventListener("click", () => showPanel("settings"));
+    box.appendChild(btn);
+    return;
+  }
+  filled.forEach((link) => {
+    const btn = document.createElement("button");
+    btn.className = "chip";
+    btn.textContent = link.name || link.path.split("/").pop().replace(/\.app$/i, "");
     btn.addEventListener("click", () => openApp(link));
     box.appendChild(btn);
   });
 }
 function openApp(link) {
-  if (!link.path) { say("那个…还没填应用路径呢，去设置里填…"); return; }
+  if (!link.path && !link.name) { say("那个…还没填呢，去设置里填名称和应用路径…"); return; }
   if (invoke) {
-    invoke("open_app", { path: link.path, apps: link.apps || [] })
-      .then(() => say("嗯…打开" + link.name + "啦"))
-      .catch(() => say("呜…找不到这个应用，去设置里填对 app 路径…", 4200));
+    // 只填了名称没填路径时，按名称找 app（/Applications、~/Applications、open -a）
+    const path = link.path || ("/Applications/" + link.name + ".app");
+    const apps = (link.apps && link.apps.length) ? link.apps : (link.name ? [link.name] : []);
+    invoke("open_app", { path, apps })
+      .then(() => say("嗯…打开" + (link.name || "应用") + "啦"))
+      .catch(() => say("呜…找不到这个应用，去设置里填对名称或 app 路径…", 4200));
   } else {
     say("那个…预览里打不开电脑应用哦");
   }
@@ -602,7 +637,7 @@ function countdownTick() {
     countdown.running = false;
     countdown.left = countdown.total;
     setState("hop", { duration: 5000, say: false });
-    say("啊…！时间到啦，妈咪", 5000);
+    say("啊…！时间到啦，{称呼}", 5000);
   }
   renderClock();
 }
@@ -694,17 +729,17 @@ function armWater() {
 $("#water-toggle").addEventListener("click", () => {
   settings.water = !settings.water;
   saveSettings(); renderWater(); armWater();
-  say(settings.water ? "嗯…吉伊会提醒妈咪喝水的" : "那个…不提醒了哦");
+  say(settings.water ? "嗯…吉伊会提醒{称呼}喝水的" : "那个…不提醒了哦");
 });
 $("#water-min").addEventListener("change", (e) => {
   settings.waterMins = Math.max(5, Math.min(240, Number(e.target.value) || 45));
   e.target.value = settings.waterMins; saveSettings(); armWater();
-  say("嗯…每 " + settings.waterMins + " 分钟提醒妈咪");
+  say("嗯…每 " + settings.waterMins + " 分钟提醒{称呼}");
 });
 $("#water-min").addEventListener("keydown", (e) => e.stopPropagation());
 $("#water-drank").addEventListener("click", () => {
   progressTask("drink");
-  say("嗯…妈咪喝水啦，好棒");
+  say("嗯…{称呼}喝水啦，好棒");
 });
 
 
@@ -731,7 +766,7 @@ const FURNITURE = [
   { id: "cushion", name: "星星抱枕", price: 55, desc: "抱着睡觉刚刚好。", pos: { left: "12%", bottom: "8%", width: "58px" }, svg: svgWrap('<path d="M24 6l5.2 11.6L42 19l-9.4 8.6L35 40 24 33.6 13 40l2.4-12.4L6 19l12.8-1.4z" fill="#f9dfae" stroke="#e8c98a" stroke-width="1.6" stroke-linejoin="round"/><circle cx="20" cy="23" r="1.7" fill="#8a6a58"/><circle cx="28" cy="23" r="1.7" fill="#8a6a58"/><path d="M21 28c1.8 1.6 4.2 1.6 6 0" fill="none" stroke="#8a6a58" stroke-width="1.7" stroke-linecap="round"/>') },
   { id: "bookshelf", name: "小书架", price: 120, desc: "书都整整齐齐的。", pos: { right: "3%", top: "8%", width: "72px" }, svg: svgWrap('<rect x="8" y="7" width="32" height="36" rx="3" fill="#f3e2d2" stroke="#dcbda2" stroke-width="1.6"/><path d="M8 24h32" stroke="#dcbda2" stroke-width="3"/><rect x="12" y="12" width="5" height="11" fill="#f2b8c9"/><rect x="19" y="10" width="5" height="13" fill="#bcd6e2"/><rect x="26" y="13" width="5" height="10" fill="#f4dfae"/><rect x="13" y="29" width="5" height="11" fill="#b7d8b2"/><rect x="20" y="27" width="5" height="13" fill="#e5c3e8"/><circle cx="32" cy="34" r="4.5" fill="#f6c3d1"/>') },
   { id: "poster", name: "音符海报", price: 40, desc: "吉伊唱歌时看着它。", pos: { left: "38%", top: "5%", width: "48px" }, svg: svgWrap('<rect x="11" y="5" width="26" height="36" rx="3" fill="#fff" stroke="#f0d3dc" stroke-width="1.6"/><text x="24" y="27" text-anchor="middle" font-size="19" fill="#e5a3b8">♪</text><path d="M16 34h16" stroke="#f6d7df" stroke-width="3" stroke-linecap="round"/>') },
-  { id: "teaset", name: "小茶具", price: 70, desc: "和妈咪一起喝茶。", pos: { right: "16%", bottom: "6%", width: "62px" }, svg: svgWrap('<path d="M13 22h20a10 8 0 0 1-20 0z" fill="#fff" stroke="#d8e2ea" stroke-width="1.6"/><path d="M33 23c5-1 7 2 5 5-1.4 2.2-4 2.4-6 1.4M17 36h14" fill="none" stroke="#d8e2ea" stroke-width="2.4" stroke-linecap="round"/><path d="M20 15c0-3 2.4-3.4 2.4-6M27 15c0-3 2.4-3.4 2.4-6" fill="none" stroke="#efc3d0" stroke-width="2" stroke-linecap="round"/>') },
+  { id: "teaset", name: "小茶具", price: 70, desc: "和{称呼}一起喝茶。", pos: { right: "16%", bottom: "6%", width: "62px" }, svg: svgWrap('<path d="M13 22h20a10 8 0 0 1-20 0z" fill="#fff" stroke="#d8e2ea" stroke-width="1.6"/><path d="M33 23c5-1 7 2 5 5-1.4 2.2-4 2.4-6 1.4M17 36h14" fill="none" stroke="#d8e2ea" stroke-width="2.4" stroke-linecap="round"/><path d="M20 15c0-3 2.4-3.4 2.4-6M27 15c0-3 2.4-3.4 2.4-6" fill="none" stroke="#efc3d0" stroke-width="2" stroke-linecap="round"/>') },
   { id: "toybox", name: "玩具箱", price: 75, desc: "玩具都有家啦。", pos: { left: "3%", bottom: "7%", width: "66px" }, svg: svgWrap('<circle cx="17" cy="17" r="7" fill="#f6c3d1"/><circle cx="31" cy="15" r="6" fill="#bcd6e2"/><path d="M8 24h32l-3 17H11z" fill="#f3cf9f" stroke="#dfae72" stroke-width="1.6"/><path d="M8 24h32" stroke="#dfae72" stroke-width="3" stroke-linecap="round"/><circle cx="24" cy="33" r="3.4" fill="#fff"/>') }
 ];
 const CLOTHES = [
@@ -745,7 +780,7 @@ const CLOTHES = [
     wear: '<svg viewBox="0 0 520 530"><defs><linearGradient id="sww" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbdbe3"/><stop offset=".55" stop-color="#f4bccd"/><stop offset="1" stop-color="#e99fb4"/></linearGradient><clipPath id="swclip"><path d="M150 306c34 22 70 32 110 32s76-10 110-32l42 34-28 42 14 78c-86 26-190 26-276 0l14-78-28-42z"/></clipPath></defs><ellipse cx="260" cy="472" rx="138" ry="17" fill="rgba(190,120,140,.16)"/><path d="M150 306c34 22 70 32 110 32s76-10 110-32l42 34-28 42 14 78c-86 26-190 26-276 0l14-78-28-42z" fill="url(#sww)" stroke="#dd93aa" stroke-width="4" stroke-linejoin="round"/><g clip-path="url(#swclip)"><path d="M118 372l24 20 24-20 24 20 24-20 24 20 24-20 24 20 24-20 24 20 24-20 24 20 24-20M118 404l24 20 24-20 24 20 24-20 24 20 24-20 24 20 24-20 24 20 24-20 24 20 24-20" fill="none" stroke="rgba(255,255,255,.62)" stroke-width="6" stroke-linejoin="round"/><path d="M140 330c-8 42-8 84 2 126M380 330c8 42 8 84-2 126" fill="none" stroke="rgba(205,125,150,.28)" stroke-width="9" stroke-linecap="round"/></g><path d="M196 310c18 16 40 24 64 24s46-8 64-24l-10 26c-34 16-74 16-108 0z" fill="#fff" stroke="#eec3d0" stroke-width="3.5"/><path d="M216 322v12M240 330v12M264 332v12M288 330v12M310 322v12" stroke="#f2cfda" stroke-width="5" stroke-linecap="round"/><path d="M108 340l36 42M412 340l-36 42" stroke="#fff" stroke-width="15" stroke-linecap="round"/><path d="M126 448c88 24 180 24 268 0l4 14c-90 25-186 25-276 0z" fill="#fff" opacity=".92"/><path d="M150 452v12M190 460v12M230 464v12M270 464v12M310 460v12M350 452v12" stroke="#f2cfda" stroke-width="6" stroke-linecap="round"/><path d="M260 438c-26-19-44-33-44-52 0-13 19-19 29-7l15 16 15-16c10-12 29-6 29 7 0 19-18 33-44 52z" fill="#fff" stroke="#eec3d0" stroke-width="3"/><path d="M232 398c8-7 18-6 24 2M264 400c6-8 16-9 24-2" fill="none" stroke="#f6c3d1" stroke-width="4" stroke-dasharray="6 5" stroke-linecap="round"/></svg>' },
   { id: "starclip", name: "珍珠星星发夹", price: 35, desc: "星星边上缀着小珍珠。", svg: svgWrap('<defs><radialGradient id="st" cx=".4" cy=".35" r=".9"><stop offset="0" stop-color="#fff3c4"/><stop offset="1" stop-color="#f4cf7d"/></radialGradient></defs><path d="M24 6l5.4 12L42 19.6l-9.4 8.6L35.4 41 24 34.6 12.6 41l2.8-12.8L6 19.6 18.6 18z" fill="url(#st)" stroke="#e0b95e" stroke-width="1.5" stroke-linejoin="round"/><circle cx="19" cy="20" r="2" fill="#fff"/><circle cx="29" cy="25" r="1.7" fill="#fff"/><circle cx="24" cy="31" r="1.5" fill="#fff"/><circle cx="20" cy="18" r="1" fill="#f6c3d1"/>'),
     wear: '<svg viewBox="0 0 520 530"><defs><radialGradient id="stw" cx=".38" cy=".3" r=".95"><stop offset="0" stop-color="#fff8d8"/><stop offset=".55" stop-color="#fbe3a1"/><stop offset="1" stop-color="#eec26e"/></radialGradient></defs><ellipse cx="158" cy="132" rx="46" ry="10" fill="rgba(190,155,90,.18)"/><path d="M158 42l17 38 41 5-30 28 8 41-36-21-36 21 8-41-30-28 41-5z" fill="url(#stw)" stroke="#dda94f" stroke-width="4" stroke-linejoin="round"/><path d="M158 42v69M100 85l58 26 58-26M122 154l36-43 36 43" fill="none" stroke="rgba(255,255,255,.65)" stroke-width="4" stroke-linejoin="round"/><circle cx="146" cy="82" r="7" fill="#fff"/><circle cx="172" cy="104" r="6" fill="#fff"/><circle cx="152" cy="122" r="5" fill="#fff"/><circle cx="143" cy="78" r="2.6" fill="#f6c3d1"/><path d="M112 128c14 16 32 24 52 22" fill="none" stroke="#e8c98a" stroke-width="4" stroke-dasharray="2 9" stroke-linecap="round"/><circle cx="112" cy="128" r="6" fill="#fff" stroke="#ecd9ae" stroke-width="2.5"/><circle cx="138" cy="144" r="5.5" fill="#fff" stroke="#ecd9ae" stroke-width="2.5"/><circle cx="164" cy="150" r="5" fill="#fff" stroke="#ecd9ae" stroke-width="2.5"/></svg>' },
-  { id: "apron", name: "蕾丝小围裙", price: 80, desc: "口袋上绣着小草莓，帮妈咪做饭。", svg: svgWrap('<defs><linearGradient id="ap" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#fdf0f3"/></linearGradient></defs><path d="M17 8h14l4 12 3 21H10l3-21z" fill="url(#ap)" stroke="#eec3d0" stroke-width="1.5"/><path d="M12 24h24" stroke="#f6c3d1" stroke-width="3"/><path d="M11 38c3 2.4 5 2.4 7 0s4 2.4 6 0 4 2.4 6 0 4 2.4 7 0" fill="none" stroke="#f0cbd5" stroke-width="1.8"/><rect x="18" y="29" width="12" height="9" rx="2.5" fill="#fdf1f4" stroke="#f0cbd5"/><circle cx="24" cy="33.5" r="2.6" fill="#ef8fab"/><path d="M24 31c.4-1.4 1.4-2.2 2.8-2.4" fill="none" stroke="#8fb996" stroke-width="1.4"/><circle cx="20" cy="13" r="1.5" fill="#f6c3d1"/><circle cx="28" cy="13" r="1.5" fill="#f6c3d1"/>'),
+  { id: "apron", name: "蕾丝小围裙", price: 80, desc: "口袋上绣着小草莓，帮{称呼}做饭。", svg: svgWrap('<defs><linearGradient id="ap" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#fdf0f3"/></linearGradient></defs><path d="M17 8h14l4 12 3 21H10l3-21z" fill="url(#ap)" stroke="#eec3d0" stroke-width="1.5"/><path d="M12 24h24" stroke="#f6c3d1" stroke-width="3"/><path d="M11 38c3 2.4 5 2.4 7 0s4 2.4 6 0 4 2.4 6 0 4 2.4 7 0" fill="none" stroke="#f0cbd5" stroke-width="1.8"/><rect x="18" y="29" width="12" height="9" rx="2.5" fill="#fdf1f4" stroke="#f0cbd5"/><circle cx="24" cy="33.5" r="2.6" fill="#ef8fab"/><path d="M24 31c.4-1.4 1.4-2.2 2.8-2.4" fill="none" stroke="#8fb996" stroke-width="1.4"/><circle cx="20" cy="13" r="1.5" fill="#f6c3d1"/><circle cx="28" cy="13" r="1.5" fill="#f6c3d1"/>'),
     wear: '<svg viewBox="0 0 520 530"><defs><linearGradient id="apw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#fff7f9"/><stop offset="1" stop-color="#fbe9ee"/></linearGradient></defs><ellipse cx="260" cy="470" rx="122" ry="16" fill="rgba(190,140,155,.15)"/><path d="M198 300c-2-13 2-24 11-32M322 300c2-13-2-24-11-32" fill="none" stroke="#eec3d0" stroke-width="10" stroke-linecap="round"/><circle cx="212" cy="268" r="8" fill="#f9d3de" stroke="#e3a0b5" stroke-width="3"/><circle cx="308" cy="268" r="8" fill="#f9d3de" stroke="#e3a0b5" stroke-width="3"/><path d="M182 296h156l34 158c-72 22-152 22-224 0z" fill="url(#apw)" stroke="#e7b7c5" stroke-width="4" stroke-linejoin="round"/><path d="M196 312h128" stroke="#f6d7df" stroke-width="5" stroke-dasharray="10 8" stroke-linecap="round"/><path d="M164 366c64 18 128 18 192 0l6 30c-68 18-136 18-204 0z" fill="#f9d3de"/><path d="M260 382l-42-22c-4 16-2 32 6 46zM260 382l42-22c4 16 2 32-6 46z" fill="#f4bccd" stroke="#e3a0b5" stroke-width="3.5" stroke-linejoin="round"/><circle cx="260" cy="382" r="13" fill="#fff" stroke="#e3a0b5" stroke-width="3.5"/><rect x="216" y="404" width="88" height="56" rx="14" fill="#fff" stroke="#eec3d0" stroke-width="3.5"/><path d="M226 414h68" stroke="#f6d7df" stroke-width="4" stroke-dasharray="8 7" stroke-linecap="round"/><path d="M260 452c-17-12-25-22-25-34 0-9 13-13 20-5l5 6 5-6c7-8 20-4 20 5 0 12-8 22-25 34z" fill="#ef8fab"/><path d="M260 420c2-9 9-15 19-16M260 420c-2-8-8-13-17-14" fill="none" stroke="#8fb996" stroke-width="5" stroke-linecap="round"/><circle cx="250" cy="436" r="2.6" fill="#fff"/><circle cx="268" cy="442" r="2.6" fill="#fff"/><path d="M150 452c18 14 36 14 54 0s36 14 54 0 36 14 54 0 36 14 54 0" fill="none" stroke="#efc3d0" stroke-width="7" stroke-linecap="round"/><circle cx="204" cy="330" r="7" fill="#f6c3d1"/><circle cx="316" cy="330" r="7" fill="#f6c3d1"/></svg>' }
 ];
 const TASK_POOL = [
@@ -927,7 +962,7 @@ function renderDecorInto(box, interactive) {
     if (interactive) el.addEventListener("click", () => {
       document.querySelectorAll(".decor-item.zoomed").forEach((x) => x.classList.remove("zoomed"));
       el.classList.add("zoomed"); playSound("pop");
-      $("#home-detail").innerHTML = "<b>" + item.name + "</b><span>" + item.desc + "</span>" +
+      $("#home-detail").innerHTML = "<b>" + item.name + "</b><span>" + withTitle(item.desc) + "</span>" +
         '<div class="row-btns"><button class="ghost-btn" id="unplace-btn">收起来</button></div>';
       $("#unplace-btn").addEventListener("click", () => {
         game.placed = game.placed.filter((x) => x !== id); saveGame(); renderHome(); renderFeed();
@@ -996,7 +1031,7 @@ function renderFeed() {
 }
 function feedBubble(text, ms) {
   const b = $("#feed-bubble");
-  b.textContent = text; b.hidden = false;
+  b.textContent = withTitle(text); b.hidden = false;
   clearTimeout(feedBubble._t);
   feedBubble._t = setTimeout(() => { b.hidden = true; }, ms || 2600);
 }
@@ -1051,7 +1086,7 @@ function feedFood(food) {
       setFeedPose(pet, "assets/pose-hop-a.png", "hop");
       wrap.classList.remove("eating"); wrap.classList.add("happy");
       spawnHearts(5); playSound("happy");
-      feedBubble(["嗯…好好吃…", "那个…谢谢妈咪…", "啊…！甜甜的…"][Math.floor(Math.random() * 3)], 3000);
+      feedBubble(["嗯…好好吃…", "那个…谢谢{称呼}…", "啊…！甜甜的…"][Math.floor(Math.random() * 3)], 3000);
       progressTask("feed");
       setTimeout(() => {
         wrap.classList.remove("happy"); setFeedPose(pet, "assets/pose-idle.png", "idle");
@@ -1108,11 +1143,11 @@ document.querySelectorAll("[data-play]").forEach((b) =>
       setFeedPose(pet, "assets/pose-think.png", "think");
       wrap.classList.add("play-peek");
       feedBubble("那个…吉伊藏好了吗…？");
-      playLater(() => feedBubble("…妈咪找到吉伊了吗…？"), 1400);
+      playLater(() => feedBubble("…{称呼}找到吉伊了吗…？"), 1400);
       playLater(() => {
         wrap.classList.remove("play-peek"); void wrap.offsetWidth; wrap.classList.add("happy");
         setFeedPose(pet, "assets/pose-hop-b.png", "hop"); spawnHearts(5); playSound("happy");
-        feedBubble("啊…！被妈咪找到啦");
+        feedBubble("啊…！被{称呼}找到啦");
       }, 2700);
       playLater(() => clearPlay(wrap, pet), 4000);
     } else {
@@ -1122,7 +1157,7 @@ document.querySelectorAll("[data-play]").forEach((b) =>
       hand.style.animation = "none"; void hand.offsetWidth; hand.style.animation = "";
       wrap.classList.add("play-pat");
       spawnHearts(4);
-      feedBubble("嗯…妈咪的手暖暖的…");
+      feedBubble("嗯…{称呼}的手暖暖的…");
       playLater(() => spawnHearts(3), 900);
       playLater(() => clearPlay(wrap, pet), 2400);
     }
@@ -1149,7 +1184,7 @@ function renderShop() {
     const btn = document.createElement("button");
     btn.className = "shop-item" + (owned ? " owned" : "");
     btn.innerHTML = item.svg + "<span>" + item.name + "</span><small>" +
-      (shopCat === "food" ? "已有 " + count + " 份" : item.desc) + "</small>" +
+      (shopCat === "food" ? "已有 " + count + " 份" : withTitle(item.desc)) + "</small>" +
       '<span class="shop-price"><i></i>' + item.price + "</span>" +
       (owned ? '<i class="shop-owned">已有</i>' : "");
     btn.addEventListener("click", () => buyItem(item, btn));
@@ -1210,7 +1245,7 @@ function renderWardrobe() {
     btn.addEventListener("click", () => {
       pickedClothes = item.id; playSound("pop");
       const previewIds = Array.from(new Set(game.wearing.concat(item.id)));
-      $("#clothes-detail").innerHTML = "<b>" + item.name + "</b><span>" + item.desc + "</span>" +
+      $("#clothes-detail").innerHTML = "<b>" + item.name + "</b><span>" + withTitle(item.desc) + "</span>" +
         '<div class="tryon-stage"><img src="assets/pose-idle.png" alt="吉伊试穿" draggable="false" /><div class="tryon-outfit">' + outfitHtml(previewIds, "idle") + "</div></div>" +
         '<div class="row-btns"><button class="ghost-btn" id="tryon-btn">' + (tryOnId === item.id ? "脱下试穿" : "试穿一下") + "</button>" + (owned
           ? '<button class="primary-btn" id="wear-btn">' + (wearing ? "脱下来" : "给吉伊穿上") + "</button>"
@@ -1228,7 +1263,7 @@ function renderWardrobe() {
         if (game.wearing.includes(item.id)) game.wearing = game.wearing.filter((x) => x !== item.id);
         else game.wearing.push(item.id);
         game.love += 1; saveGame(); playSound("happy"); spawnHearts(3);
-        feedBubble("那个…好看吗，妈咪…？");
+        feedBubble("那个…好看吗，{称呼}…？");
         renderWardrobe(); renderFeed();
       });
       const go = $("#goto-shop");
@@ -1246,19 +1281,19 @@ function renderWardrobe() {
 /* 聊天 */
 function chatReply(text) {
   const t = text.toLowerCase();
-  if (/累|困|睡/.test(t)) return "那个…妈咪休息一下吧，吉伊陪着…";
+  if (/累|困|睡/.test(t)) return "那个…{称呼}休息一下吧，吉伊陪着…";
   if (/吃|饿|布丁|寿喜烧|酸奶/.test(t)) return "啊…！吉伊想吃布丁…寿喜烧也想吃…";
   if (/花椰菜/.test(t)) return "呜…花椰菜不要…";
-  if (/唱|歌/.test(t)) return "啦…啦啦…♪ 唱给妈咪听…";
-  if (/喜欢|爱|可爱|萌/.test(t)) return "嗯…吉伊也喜欢妈咪…！";
+  if (/唱|歌/.test(t)) return "啦…啦啦…♪ 唱给{称呼}听…";
+  if (/喜欢|爱|可爱|萌/.test(t)) return "嗯…吉伊也喜欢{称呼}…！";
   if (/哭|难过|委屈/.test(t)) return "那个…没关系的，吉伊在这里…";
-  if (/工作|代码|忙/.test(t)) return "嗯！妈咪加油，吉伊帮你敲键盘…";
-  if (/你好|嗨|在吗/.test(t)) return "啊…！妈咪，吉伊在哦…";
-  return ["嗯嗯…吉伊听着呢…", "那个…然后呢…？", "啊…！这样呀…", "嗯…妈咪说的吉伊都记着…"][Math.floor(Math.random() * 4)];
+  if (/工作|代码|忙/.test(t)) return "嗯！{称呼}加油，吉伊帮你敲键盘…";
+  if (/你好|嗨|在吗/.test(t)) return "啊…！{称呼}，吉伊在哦…";
+  return ["嗯嗯…吉伊听着呢…", "那个…然后呢…？", "啊…！这样呀…", "嗯…{称呼}说的吉伊都记着…"][Math.floor(Math.random() * 4)];
 }
 function renderChat() {
   const log = $("#chat-log"); log.innerHTML = "";
-  const msgs = game.chats.length ? game.chats : [{ from: "pet", text: "那个…妈咪，今天想和吉伊说什么…？" }];
+  const msgs = game.chats.length ? game.chats : [{ from: "pet", text: "那个…{称呼}，今天想和吉伊说什么…？" }];
   msgs.slice(-30).forEach((m) => {
     const row = document.createElement("div");
     row.className = "chat-msg" + (m.from === "me" ? " me" : "");
@@ -1266,7 +1301,7 @@ function renderChat() {
       const img = document.createElement("img"); img.src = "assets/chiikawa-face.png"; img.alt = "";
       row.appendChild(img);
     }
-    const b = document.createElement("div"); b.className = "chat-bubble"; b.textContent = m.text;
+    const b = document.createElement("div"); b.className = "chat-bubble"; b.textContent = m.from === "me" ? m.text : withTitle(m.text);
     row.appendChild(b); log.appendChild(row);
   });
   log.scrollTop = log.scrollHeight;
@@ -1292,7 +1327,7 @@ document.querySelectorAll("[data-chat-quick]").forEach((b) =>
   b.addEventListener("click", () => sendChat(b.dataset.chatQuick)));
 $("#chat-pat").addEventListener("click", () => {
   game.love += 1; saveGame(); playSound("happy"); spawnHearts(3);
-  game.chats.push({ from: "pet", text: "嗯…妈咪摸摸吉伊了，暖暖的…" });
+  game.chats.push({ from: "pet", text: "嗯…{称呼}摸摸吉伊了，暖暖的…" });
   renderChat(); progressTask("poke"); renderFeed();
 });
 
@@ -1309,6 +1344,11 @@ function applySettings() {
   $("#speech-val").textContent = ["少说话", "刚刚好", "话很多"][settings.speech];
   $("#set-top").setAttribute("aria-checked", String(settings.alwaysTop));
   $("#set-sound").setAttribute("aria-checked", String(settings.sound !== false));
+  if (document.activeElement !== $("#set-title")) $("#set-title").value = ownerTitle();
+  document.querySelectorAll("[data-owner-template]").forEach((el) => {
+    el.textContent = withTitle(el.dataset.ownerTemplate);
+  });
+  $("#menu-status").textContent = withTitle(STATUS_TEXT[state] || "陪{称呼}中…");
 }
 $("#set-size").addEventListener("input", (e) => {
   settings.size = Number(e.target.value);
@@ -1334,18 +1374,39 @@ $("#set-top").addEventListener("click", () => {
   if (invoke) invoke("set_always_on_top", { on: settings.alwaysTop }).catch(() => {});
   else say("那个…预览里改不了置顶哦");
 });
+$("#set-title").addEventListener("change", (e) => {
+  settings.title = cleanTitle(e.target.value);
+  e.target.value = settings.title;
+  saveSettings(); applySettings(); renderChat();
+  if (!$("#game-shop").hidden) renderShop();
+  if (!$("#game-wardrobe").hidden) renderWardrobe();
+  say("嗯…以后就叫" + settings.title + "啦");
+});
+$("#set-title").addEventListener("keydown", (e) => e.stopPropagation());
 function renderLinkEditor() {
   const box = $("#link-editor");
   box.innerHTML = "";
   settings.links.forEach((link, i) => {
     const row = document.createElement("div");
     row.className = "link-row";
-    const name = document.createElement("span");
-    name.className = "lname";
-    name.textContent = link.name;
+    const nameInput = document.createElement("input");
+    nameInput.className = "lname-input";
+    nameInput.value = link.name;
+    nameInput.placeholder = "名称";
+    nameInput.maxLength = 12;
+    nameInput.addEventListener("keydown", (e) => e.stopPropagation());
+    nameInput.addEventListener("change", () => {
+      const name = nameInput.value.trim();
+      if (name !== settings.links[i].name) {
+        settings.links[i].name = name;
+        settings.links[i].apps = name ? [name] : [];
+      }
+      saveSettings(); renderQuickLinks();
+      say("嗯…改好啦");
+    });
     const input = document.createElement("input");
     input.value = link.path;
-    input.placeholder = "应用路径，如 /Applications/酒馆.app";
+    input.placeholder = "应用路径，如 /Applications/xxx.app";
     input.addEventListener("keydown", (e) => e.stopPropagation());
     input.addEventListener("change", () => {
       settings.links[i].path = input.value.trim();
@@ -1353,7 +1414,7 @@ function renderLinkEditor() {
       renderQuickLinks();
       say("嗯…改好啦");
     });
-    row.append(name, input);
+    row.append(nameInput, input);
     box.appendChild(row);
   });
 }
@@ -1362,7 +1423,7 @@ $("#reset-pos").addEventListener("click", () => {
   else say("那个…预览里不用归位哦");
 });
 $("#quit-btn").addEventListener("click", () => {
-  say("呜…妈咪下次再叫吉伊哦", 2000);
+  say("呜…{称呼}下次再叫吉伊哦", 2000);
   if (invoke) setTimeout(() => invoke("quit_app").catch(() => {}), 900);
 });
 
