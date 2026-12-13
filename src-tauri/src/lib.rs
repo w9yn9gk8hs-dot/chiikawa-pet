@@ -38,7 +38,7 @@ fn open_url(url: String) -> Result<(), String> {
 /// 依次尝试：
 /// 1) 填的路径本身（支持 ~/ 展开）
 /// 2) 每个 app 名在 /Applications 与 ~/Applications 里的 .app
-///    （酒馆 SillyTavern、记账/记账网页版、VEIL 都走这里）
+///    （用户在设置里填的快捷应用都走这里）
 /// 3) 文件夹里同名/任意 .app（旧行为保留）
 /// 4) macOS `open -a <app名>` 按名打开，由 LaunchServices 找已注册应用，
 ///    app 不在上面两个目录也能开。
@@ -94,7 +94,7 @@ fn open_app(path: String, apps: Option<Vec<String>>) -> Result<(), String> {
             return Ok(());
         }
     }
-    // 按 app 名打开：open -a SillyTavern / open -a 记账 / open -a 记账网页版 …
+    // 按 app 名打开：open -a <app名> …
     if cfg!(target_os = "macos") {
         for name in &app_names {
             if run_open(&["-a", name.as_str()]) {
@@ -191,7 +191,7 @@ fn apply_fullscreen_presence(window: &WebviewWindow, on: bool) {
             1,
         );
         if on {
-            // 不激活 app、不切换 Space 地把窗口带到最前（全屏酒馆上也能看见）
+            // 不激活 app、不切换 Space 地把窗口带到最前（全屏 app 上也能看见）
             let send_void: MsgSendUsize =
                 std::mem::transmute(objc_msgSend as *const ());
             send_void(
@@ -371,7 +371,7 @@ pub fn run() {
 
             // 周期重申全屏辅助行为：进入/退出全屏 Space 后 macOS 有时会
             // 重排窗口层级，重申 collection behavior + level + orderFront
-            // 保证吉伊在全屏 app（如酒馆）上也一直显示。
+            // 保证吉伊在全屏 app 上也一直显示。
             {
                 let handle = app.handle().clone();
                 std::thread::spawn(move || loop {
