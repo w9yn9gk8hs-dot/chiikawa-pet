@@ -158,12 +158,19 @@ function placeBubble() {
   const cx = r.left + r.width / 2;
   bubble.style.left = Math.round(Math.max(86, Math.min(window.innerWidth - 86, cx))) + "px";
 }
-(function bubbleLoop() { if (bubble.classList.contains("show")) placeBubble(); requestAnimationFrame(bubbleLoop); })();
+/* 气泡跟随只在气泡显示时跑 rAF，平时不占帧 */
+let bubbleRaf = null;
+function bubbleLoop() {
+  if (!bubble.classList.contains("show")) { bubbleRaf = null; return; }
+  placeBubble();
+  bubbleRaf = requestAnimationFrame(bubbleLoop);
+}
 function say(text, ms) {
   if (!document.querySelector(".panel:not([hidden])")) {
     bubbleText.textContent = withTitle(text);
     placeBubble();
     bubble.classList.add("show");
+    if (!bubbleRaf) bubbleRaf = requestAnimationFrame(bubbleLoop);
   }
   clearTimeout(bubbleTimer);
   bubbleTimer = setTimeout(() => bubble.classList.remove("show"), ms || 3400);
@@ -358,7 +365,33 @@ function endDrag() {
   say("啊…！放下啦…", 1800);
   setTimeout(() => stage.classList.remove("dropped"), 600);
 }
+/* 命中检测：舞台是 220x228 的透明大框，吉伊本体只占中间一小块，
+   以前点舞台任意透明处都会弹面板。按姿势图的 alpha 通道判断，
+   真的点到吉伊身上（容忍几像素边缘）才算点击/拖动。 */
+const hitCanvas = document.createElement("canvas");
+function petHit(clientX, clientY) {
+  const r = petImg.getBoundingClientRect();
+  if (!r.width || clientX < r.left - 4 || clientX > r.right + 4 ||
+      clientY < r.top - 4 || clientY > r.bottom + 4) return false;
+  try {
+    if (!petImg.complete || !petImg.naturalWidth) return true;
+    if (hitCanvas.dataset.src !== petImg.src) {
+      hitCanvas.width = 260;
+      hitCanvas.height = Math.max(1, Math.round(260 * petImg.naturalHeight / petImg.naturalWidth));
+      hitCanvas.getContext("2d", { willReadFrequently: true })
+        .drawImage(petImg, 0, 0, hitCanvas.width, hitCanvas.height);
+      hitCanvas.dataset.src = petImg.src;
+    }
+    const x = Math.round((clientX - r.left) / r.width * hitCanvas.width);
+    const y = Math.round((clientY - r.top) / r.height * hitCanvas.height);
+    const ctx = hitCanvas.getContext("2d", { willReadFrequently: true });
+    const d = ctx.getImageData(Math.max(0, x - 2), Math.max(0, y - 2), 5, 5).data;
+    for (let i = 3; i < d.length; i += 4) if (d[i] > 24) return true;
+    return false;
+  } catch (err) { return true; }
+}
 stage.addEventListener("mousedown", (e) => {
+  if (!petHit(e.clientX, e.clientY)) return; // 点在透明处：什么都不做
   downAt = { x: e.screenX, y: e.screenY, cx: e.clientX, cy: e.clientY, t: Date.now(), dragged: false };
 });
 window.addEventListener("mousemove", (e) => {
@@ -433,7 +466,7 @@ let panelSeq = 0;
 function setPanelHidden(p, hidden) {
   const el = $("#" + p);
   el.hidden = hidden;
-  // hidden 面板在 CSS 里仍保持渲染（opacity:0 预热图层），靠 inert 挡住焦点/点击
+  // hidden 面板 display:none 完全不渲染；inert 再挡一层焦点/点击
   if (hidden) el.setAttribute("inert", ""); else el.removeAttribute("inert");
   el.setAttribute("aria-hidden", hidden ? "true" : "false");
 }
@@ -460,28 +493,27 @@ function showPanel(name) {
   panelName = name;
   if (name) bubble.classList.remove("show");
   if (name && !wasOpen && invoke) {
-    // 面板先保持预热的不可见状态，扩窗到位并等两帧合成后再显示，
-    // 面板图层早已画好，扩出来的区域不会先白一下。
+    // 先扩窗（此时面板仍 display:none，窗口 backing 透明），
+    // 扩窗到位后再显示面板，避免扩出来的区域先白一下。
     panels.forEach((p) => setPanelHidden(p, true));
     syncWindowSize(true)
       .then(() => waitViewport(400, 720))
-      .then(() => nextFrames(2))
+      .then(() => nextFrames(1))
       .then(() => { if (seq === panelSeq && panelName === name) setPanelHidden(name, false); });
     return;
   }
   panels.forEach((p) => setPanelHidden(p, p !== name));
   if (!name) {
-    // 关闭先让面板淡出（.18s）再缩窗，隐藏与缩窗不同帧，避免缩窗白闪
-    // 或把正在淡出的面板裁掉；期间又点开则 seq 变化，取消这次缩窗。
-    setTimeout(() => { if (seq === panelSeq && !panelName) syncWindowSize(false); }, 190);
+    // 关闭立刻隐藏面板（不淡出，避免和下个面板叠重影），
+    // 稍等一帧再缩窗；期间又点开则 seq 变化，取消这次缩窗。
+    setTimeout(() => { if (seq === panelSeq && !panelName) syncWindowSize(false); }, 40);
   }
 }
-/* 启动空闲时预热所有面板：提前渲染商城/衣柜/房间/聊天、强制布局、
-   解码面板图片，第一次点开不用现画整块面板。 */
+/* 启动空闲时只预解码面板图片。不要提前渲染商城/衣柜/房间/聊天：
+   隐藏面板 display:none 后内容在点开时才渲染（showGameView 已按需
+   render），预渲染只会白占内存和合成。 */
 function prewarmPanels() {
   const run = () => {
-    try { renderShop(); renderWardrobe(); renderHome(); renderChat(); } catch (e) { /* 预热失败不影响使用 */ }
-    panels.forEach((p) => { const el = $("#" + p); void el.offsetHeight; void el.scrollHeight; });
     document.querySelectorAll(".panel img").forEach((img) => { if (img.decode) img.decode().catch(() => {}); });
   };
   if (window.requestIdleCallback) requestIdleCallback(run, { timeout: 1200 });
