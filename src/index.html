@@ -6,6 +6,7 @@
 <title>吉伊桌宠</title>
 <link rel="stylesheet" href="styles.css" />
 <link rel="preload" as="image" href="assets/pose-idle.png" />
+<link rel="preload" as="image" href="assets/chiikawa-face.png" />
 <link rel="preload" as="image" href="assets/pose-typing-a.png" />
 <link rel="preload" as="image" href="assets/pose-typing-b.png" />
 <link rel="preload" as="image" href="assets/pose-sleep.png" />
@@ -34,7 +35,7 @@
   </div>
 
   <!-- 小菜单 -->
-  <section id="menu" class="panel" hidden>
+  <section id="menu" class="panel" hidden inert aria-hidden="true">
     <header class="student-card">
       <div class="sc-top"><span class="sc-title">吉伊卡哇证</span>
         <button class="icon-btn close-btn" data-close aria-label="关闭">
@@ -90,7 +91,7 @@
   </section>
 
   <!-- 备忘录（日记本） -->
-  <section id="memo" class="panel" hidden>
+  <section id="memo" class="panel" hidden inert aria-hidden="true">
     <header class="panel-head">
       <div class="panel-title"><span class="panel-name">日记本</span><span class="panel-sub">吉伊的日记本…</span></div>
       <img class="mini-face small" src="assets/chiikawa-face.png" alt="" draggable="false" />
@@ -106,7 +107,7 @@
   </section>
 
   <!-- 时钟：番茄 / 计时 / 定时 + 喝水提醒 -->
-  <section id="pomo" class="panel" hidden>
+  <section id="pomo" class="panel" hidden inert aria-hidden="true">
     <header class="panel-head">
       <div class="panel-title"><span class="panel-name">时钟</span><span class="panel-sub" data-owner-template="吉伊陪{称呼}看时间…">吉伊陪主人看时间…</span></div>
       <img class="mini-face small" src="assets/chiikawa-face.png" alt="" draggable="false" />
@@ -155,7 +156,7 @@
   </section>
 
   <!-- 吉伊窝 -->
-  <section id="feed" class="panel game-panel" hidden>
+  <section id="feed" class="panel game-panel" hidden inert aria-hidden="true">
     <header class="panel-head game-head">
       <div class="panel-title"><span class="panel-name">吉伊窝</span></div>
       <div class="coin-pill" title="金币"><i></i><b id="coin-count">0</b></div>
@@ -276,7 +277,7 @@
   </section>
 
   <!-- 设置 -->
-  <section id="settings" class="panel" hidden>
+  <section id="settings" class="panel" hidden inert aria-hidden="true">
     <header class="panel-head">
       <div class="panel-title"><span class="panel-name">设置</span><span class="panel-sub" data-owner-template="把吉伊调成{称呼}喜欢的样子">把吉伊调成主人喜欢的样子</span></div>
       <img class="mini-face small" src="assets/chiikawa-face.png" alt="" draggable="false" />
