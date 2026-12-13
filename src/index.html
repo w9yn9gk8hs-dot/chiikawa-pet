@@ -50,7 +50,7 @@
           <div><dt>爱好</dt><dd>吃甜甜的 · 唱歌</dd></div>
         </dl>
       </div>
-      <div class="sc-foot"><span class="status-pill"><i></i><span class="panel-sub" id="menu-status">陪妈咪中…</span></span><span class="sc-no">学号 0501</span></div>
+      <div class="sc-foot"><span class="status-pill"><i></i><span class="panel-sub" id="menu-status" data-owner-template="陪{称呼}中…">陪主人中…</span></span><span class="sc-no">学号 0501</span></div>
     </header>
 
     <nav class="menu-grid">
@@ -102,13 +102,13 @@
       <div class="diary-actions"><button id="memo-add-btn" class="primary-btn">记下</button></div>
     </div>
     <ul id="memo-list"></ul>
-    <p class="panel-note" id="memo-empty">还空空的…妈咪写第一页吧</p>
+    <p class="panel-note" id="memo-empty" data-owner-template="还空空的…{称呼}写第一页吧">还空空的…主人写第一页吧</p>
   </section>
 
   <!-- 时钟：番茄 / 计时 / 定时 + 喝水提醒 -->
   <section id="pomo" class="panel" hidden>
     <header class="panel-head">
-      <div class="panel-title"><span class="panel-name">时钟</span><span class="panel-sub">吉伊陪妈咪看时间…</span></div>
+      <div class="panel-title"><span class="panel-name">时钟</span><span class="panel-sub" data-owner-template="吉伊陪{称呼}看时间…">吉伊陪主人看时间…</span></div>
       <img class="mini-face small" src="assets/chiikawa-face.png" alt="" draggable="false" />
       <button class="icon-btn" data-back aria-label="返回"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     </header>
@@ -278,7 +278,7 @@
   <!-- 设置 -->
   <section id="settings" class="panel" hidden>
     <header class="panel-head">
-      <div class="panel-title"><span class="panel-name">设置</span><span class="panel-sub">把吉伊调成妈咪喜欢的样子</span></div>
+      <div class="panel-title"><span class="panel-name">设置</span><span class="panel-sub" data-owner-template="把吉伊调成{称呼}喜欢的样子">把吉伊调成主人喜欢的样子</span></div>
       <img class="mini-face small" src="assets/chiikawa-face.png" alt="" draggable="false" />
       <button class="icon-btn" data-back aria-label="返回"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     </header>
@@ -301,6 +301,10 @@
     <div class="setting row">
       <label>始终置顶</label>
       <button class="switch" id="set-top" role="switch" aria-checked="true"><span></span></button>
+    </div>
+    <div class="setting">
+      <label>称呼</label>
+      <input id="set-title" class="text-input" maxlength="12" placeholder="主人" autocomplete="off" />
     </div>
     <div class="setting">
       <label>快捷打开应用</label>
