@@ -429,17 +429,63 @@ function syncWindowSize(expanded) {
   return invoke("set_panel_expanded", { expanded, scale: settings.size })
     .catch(() => { winSyncKey = ""; });
 }
+let panelSeq = 0;
+function setPanelHidden(p, hidden) {
+  const el = $("#" + p);
+  el.hidden = hidden;
+  // hidden 面板在 CSS 里仍保持渲染（opacity:0 预热图层），靠 inert 挡住焦点/点击
+  if (hidden) el.setAttribute("inert", ""); else el.removeAttribute("inert");
+  el.setAttribute("aria-hidden", hidden ? "true" : "false");
+}
+function nextFrames(n) {
+  return new Promise((resolve) => {
+    const step = () => { if (--n <= 0) resolve(); else requestAnimationFrame(step); };
+    requestAnimationFrame(step);
+  });
+}
+/* 等原生窗口真的扩到目标尺寸（resize 事件），超时兜底，避免扩窗
+   backing store 还没画好就显示面板、整窗闪一下白。 */
+function waitViewport(w, h, timeout) {
+  return new Promise((resolve) => {
+    if (window.innerWidth >= w - 2 && window.innerHeight >= h - 2) return resolve();
+    const timer = setTimeout(done, timeout || 180);
+    function done() { clearTimeout(timer); window.removeEventListener("resize", check); resolve(); }
+    function check() { if (window.innerWidth >= w - 2 && window.innerHeight >= h - 2) done(); }
+    window.addEventListener("resize", check);
+  });
+}
 function showPanel(name) {
+  const seq = ++panelSeq;
   const wasOpen = !!panelName;
   panelName = name;
   if (name) bubble.classList.remove("show");
   if (name && !wasOpen && invoke) {
-    panels.forEach((p) => { $("#" + p).hidden = true; });
-    syncWindowSize(true).then(() => { if (panelName === name) $("#" + name).hidden = false; });
+    // 面板先保持预热的不可见状态，扩窗到位并等两帧合成后再显示，
+    // 面板图层早已画好，扩出来的区域不会先白一下。
+    panels.forEach((p) => setPanelHidden(p, true));
+    syncWindowSize(true)
+      .then(() => waitViewport(400, 720))
+      .then(() => nextFrames(2))
+      .then(() => { if (seq === panelSeq && panelName === name) setPanelHidden(name, false); });
     return;
   }
-  panels.forEach((p) => { $("#" + p).hidden = p !== name; });
-  if (!name) syncWindowSize(false);
+  panels.forEach((p) => setPanelHidden(p, p !== name));
+  if (!name) {
+    // 关闭先让面板淡出（.18s）再缩窗，隐藏与缩窗不同帧，避免缩窗白闪
+    // 或把正在淡出的面板裁掉；期间又点开则 seq 变化，取消这次缩窗。
+    setTimeout(() => { if (seq === panelSeq && !panelName) syncWindowSize(false); }, 190);
+  }
+}
+/* 启动空闲时预热所有面板：提前渲染商城/衣柜/房间/聊天、强制布局、
+   解码面板图片，第一次点开不用现画整块面板。 */
+function prewarmPanels() {
+  const run = () => {
+    try { renderShop(); renderWardrobe(); renderHome(); renderChat(); } catch (e) { /* 预热失败不影响使用 */ }
+    panels.forEach((p) => { const el = $("#" + p); void el.offsetHeight; void el.scrollHeight; });
+    document.querySelectorAll(".panel img").forEach((img) => { if (img.decode) img.decode().catch(() => {}); });
+  };
+  if (window.requestIdleCallback) requestIdleCallback(run, { timeout: 1200 });
+  else setTimeout(run, 350);
 }
 function togglePanel(name) {
   showPanel(panelName === name ? null : name);
@@ -1503,6 +1549,7 @@ renderWater();
 armWater();
 renderQuickLinks();
 renderLinkEditor();
+prewarmPanels();
 if (!TAURI) {
   const pd = store.get("preview-drag", null);
   if (pd) {
