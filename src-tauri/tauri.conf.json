@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "吉伊桌宠",
-  "version": "2.1.8",
+  "version": "2.1.9",
   "identifier": "com.chiikawa.desktop-pet",
   "build": {
     "frontendDist": "../src"
@@ -33,4 +33,4 @@
       "infoPlist": "Info.plist"
     }
   }
-}
+}\n
