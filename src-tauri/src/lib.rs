@@ -6,6 +6,9 @@ use tauri::{
 };
 
 static ALWAYS_ON_TOP: AtomicBool = AtomicBool::new(true);
+/// 正在打字（日记/聊天/设置输入框聚焦）：窗口 level 临时降到 floating，
+/// 否则 screenSaver(1000) 会把 macOS 输入法候选框压到面板后面看不清。
+static INPUT_ACTIVE: AtomicBool = AtomicBool::new(false);
 
 /// 打开链接（系统默认浏览器）。只允许 http/https，避免任意命令。
 #[tauri::command]
@@ -202,8 +205,17 @@ fn apply_fullscreen_presence_main(window: &WebviewWindow, on: bool) {
         // visibleOnFullScreen 也只用 canJoinAllSpaces|fullScreenAuxiliary）。
         let behavior: usize = if on { (1 << 0) | (1 << 8) } else { 1 << 2 };
         send_usize(ns_window, sel(b"setCollectionBehavior:\0"), behavior);
-        // NSWindowLevel: normal=0, screenSaver=1000（高于全屏窗口）
-        send_isize(ns_window, sel(b"setLevel:\0"), if on { 1000 } else { 0 });
+        // NSWindowLevel: normal=0, floating=3, screenSaver=1000（高于全屏窗口）。
+        // 打字时降到 floating：仍在普通 app 之上，但低于输入法候选框，
+        // 候选框/拼音输入条不会再被面板盖住；失焦后周期重申会抬回 1000。
+        let level = if !on {
+            0
+        } else if INPUT_ACTIVE.load(Ordering::Relaxed) {
+            3
+        } else {
+            1000
+        };
+        send_isize(ns_window, sel(b"setLevel:\0"), level);
         send_bool(ns_window, sel(b"setHidesOnDeactivate:\0"), false);
         send_bool(ns_window, sel(b"setCanHide:\0"), !on);
         // 透明 backing：扩窗瞬间新露出的区域不先画一层白底。
@@ -282,6 +294,15 @@ fn set_always_on_top(window: WebviewWindow, on: bool) -> Result<(), String> {
     // 必须在 set_always_on_top 之后再抬原生 level，否则会被它降回 floating
     apply_fullscreen_presence(&window, on);
     Ok(())
+}
+
+/// 输入框聚焦状态：打字时降窗口 level 让输入法候选框露出来，失焦抬回。
+#[tauri::command]
+fn set_input_active(window: WebviewWindow, active: bool) {
+    INPUT_ACTIVE.store(active, Ordering::Relaxed);
+    if ALWAYS_ON_TOP.load(Ordering::Relaxed) {
+        apply_fullscreen_presence(&window, true);
+    }
 }
 
 /// 动态窗口尺寸：面板没打开时窗口只包住吉伊（+气泡），透明区域不再挡住
@@ -392,6 +413,7 @@ pub fn run() {
             open_url,
             open_app,
             set_always_on_top,
+            set_input_active,
             set_panel_expanded,
             set_click_through,
             reset_position,
