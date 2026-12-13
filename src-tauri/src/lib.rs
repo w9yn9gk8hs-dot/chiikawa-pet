@@ -132,7 +132,8 @@ fn run_open(args: &[&str]) -> bool {
 }
 
 /// 全屏 app 上也能看见吉伊：macOS 需要同时满足
-/// 1) collection behavior: canJoinAllSpaces | fullScreenAuxiliary（不加 stationary）
+/// 1) collection behavior: canJoinAllSpaces | stationary | fullScreenAuxiliary
+///    且窗口在 Accessory 策略下创建（setup 先设策略再建窗 + LSUIElement）
 /// 2) window level 高于全屏窗口（screenSaver 级别，和 Electron
 ///    setAlwaysOnTop(true, "screen-saver") + visibleOnFullScreen 同一做法）
 /// 只靠 Tauri 的 alwaysOnTop（floating 级别）会被全屏 app 盖住。
@@ -198,12 +199,17 @@ fn apply_fullscreen_presence_main(window: &WebviewWindow, on: bool) {
         let send_str: MsgSendStr = std::mem::transmute(objc_msgSend as *const ());
         let sel = |name: &[u8]| sel_registerName(name.as_ptr() as *const c_char);
         // NSWindowCollectionBehavior 位: canJoinAllSpaces=1<<0, managed=1<<2,
-        // fullScreenAuxiliary=1<<8。
-        // ⚠️ 不要加 stationary(1<<4)/ignoresCycle(1<<6)：stationary 是桌面
-        // 小组件那种「钉在原地不随 Space 走」的行为，和 canJoinAllSpaces 叠加
-        // 会让窗口留在桌面 Space，进全屏 app 就看不见（Electron 的
-        // visibleOnFullScreen 也只用 canJoinAllSpaces|fullScreenAuxiliary）。
-        let behavior: usize = if on { (1 << 0) | (1 << 8) } else { 1 << 2 };
+        // stationary=1<<4, fullScreenAuxiliary=1<<8。
+        // 全屏可见的实测组合是 canJoinAllSpaces|stationary|fullScreenAuxiliary
+        // （在已有 behavior 上 OR，不覆盖 Tauri 自己的位）。但光有这组位还不够：
+        // 窗口必须在 app 是 Accessory 策略时创建（见 setup 里先设策略再建窗
+        // + Info.plist 的 LSUIElement），否则 macOS 不认这组位，全屏就消失。
+        let behavior: usize = if on {
+            let existing = send_usize_ret(ns_window, sel(b"collectionBehavior\0"));
+            existing | (1 << 0) | (1 << 4) | (1 << 8)
+        } else {
+            1 << 2
+        };
         send_usize(ns_window, sel(b"setCollectionBehavior:\0"), behavior);
         // NSWindowLevel: normal=0, floating=3, screenSaver=1000（高于全屏窗口）。
         // 打字时降到 floating：仍在普通 app 之上，但低于输入法候选框，
@@ -290,7 +296,8 @@ fn apply_fullscreen_presence(_window: &WebviewWindow, _on: bool) {}
 fn set_always_on_top(window: WebviewWindow, on: bool) -> Result<(), String> {
     ALWAYS_ON_TOP.store(on, Ordering::Relaxed);
     window.set_always_on_top(on).map_err(|e| e.to_string())?;
-    let _ = window.set_visible_on_all_workspaces(on);
+    // 不再调 set_visible_on_all_workspaces：它会异步改 collectionBehavior，
+    // 可能在 apply 之后覆盖掉 fullScreenAuxiliary；behavior 统一由 apply 管。
     // 必须在 set_always_on_top 之后再抬原生 level，否则会被它降回 floating
     apply_fullscreen_presence(&window, on);
     Ok(())
@@ -420,15 +427,41 @@ pub fn run() {
             quit_app
         ])
         .setup(|app| {
-            // 辅助型 app：不占 Dock、不抢焦点，配合全屏辅助窗口行为
+            // 辅助型 app：不占 Dock、不抢焦点。顺序是关键：必须先设
+            // Accessory 策略、再创建窗口，macOS 才认 canJoinAllSpaces /
+            // fullScreenAuxiliary，全屏 app 上才看得见吉伊。窗口写在
+            // tauri.conf.json 里会在 setup 之前就创建好，策略就晚了——
+            // 这正是之前全屏一直不显示的原因。所以窗口改在这里手动建，
+            // 配置与原 tauri.conf.json 的 windows 一致；Info.plist 里
+            // LSUIElement=true 再兜底一层。
             #[cfg(target_os = "macos")]
             app.set_activation_policy(tauri::ActivationPolicy::Accessory);
-            // 启动路径绝不 expect/panic：任何一步失败都降级继续，
+            // 启动路径绝不 expect/panic：建窗失败只打日志降级，
             // 避免陷入「点 Reopen 立刻消失」的崩溃循环。
+            let built = tauri::WebviewWindowBuilder::new(
+                app,
+                "main",
+                tauri::WebviewUrl::App("index.html".into()),
+            )
+            .title("吉伊桌宠")
+            .inner_size(264.0, 274.0)
+            .resizable(false)
+            .decorations(false)
+            .transparent(true)
+            .always_on_top(true)
+            .skip_taskbar(true)
+            .shadow(false)
+            .visible(true)
+            .visible_on_all_workspaces(true)
+            .focused(false)
+            .accept_first_mouse(true)
+            .build();
+            if let Err(e) = &built {
+                eprintln!("吉伊桌宠建窗失败: {e}");
+            }
             if let Some(window) = app.get_webview_window("main") {
                 move_to_bottom_right(&window);
                 let _ = window.set_always_on_top(true);
-                let _ = window.set_visible_on_all_workspaces(true);
                 let _ = window.show();
                 apply_fullscreen_presence(&window, true);
             }
@@ -450,7 +483,6 @@ pub fn run() {
                     "show" => {
                         if let Some(win) = app.get_webview_window("main") {
                             let _ = win.set_ignore_cursor_events(false);
-                            let _ = win.set_visible_on_all_workspaces(true);
                             apply_fullscreen_presence(&win, true);
                             let _ = win.show();
                             // 不 set_focus：抢焦点会把用户从全屏 Space 切回桌面
