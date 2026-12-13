@@ -131,7 +131,8 @@ html,body{margin:0;height:100%;background:transparent;overflow:hidden;
    切换时旧面板也立刻消失，不再和新面板叠出重影。防白闪靠 JS 先扩窗
    再显示 + 原生透明 backing，不靠预热图层。 */
 .panel[hidden]{display:none!important}
-.panel:not([hidden]){animation:panel-in .16s cubic-bezier(.22,1,.36,1)}
+/* 面板打开不做淡入动画：opacity 从 0 渐入在白色面板上看着就像闪烁卡顿，
+   直接整块出现反而干净利落（panel-in 关键帧只留给吉伊窝小气泡用）。 */
 .panel::-webkit-scrollbar{display:none}
 .panel::before{content:"";position:absolute;inset:6px;border:1px solid rgba(240,214,222,.65);
   border-radius:21px;pointer-events:none}
@@ -545,8 +546,8 @@ input[type="range"]::-webkit-slider-thumb:hover{transform:scale(1.12)}
   border-radius:999px;padding:5px 11px 5px 7px;color:#b98a3e;font-size:13px;box-shadow:0 3px 9px rgba(190,150,80,.12)}
 .coin-pill i{width:17px;height:17px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff3c4,#f4cf7d 65%,#dfae4e);
   box-shadow:inset 0 0 0 2px rgba(255,255,255,.55),0 2px 5px rgba(190,150,80,.3)}
-.game-view{animation:view-in .32s cubic-bezier(.22,1,.36,1)}
-@keyframes view-in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.game-view{animation:view-in .18s cubic-bezier(.22,1,.36,1)}
+@keyframes view-in{from{transform:translateY(5px)}to{transform:none}}
 .sub-head{display:flex;align-items:center;gap:9px;margin-bottom:11px}
 .sub-head b{font-size:16px;letter-spacing:.14em}
 .sub-head span{font-size:11px;color:#b3a49d}
@@ -649,7 +650,7 @@ input[type="range"]::-webkit-slider-thumb:hover{transform:scale(1.12)}
 .ga-wardrobe::before{left:6px;top:4px;width:15px;height:19px;border:2px solid #b7a6d9;border-radius:4px;background:linear-gradient(90deg,#fff 49%,#efeafd 50%)}
 .ga-home::before{left:6px;top:11px;width:15px;height:11px;border:2px solid #8fb996;border-top:none;background:#fff}
 .ga-home::after{left:5px;top:5px;width:15px;height:15px;border-left:2px solid #8fb996;border-top:2px solid #8fb996;transform:rotate(45deg)}
-.drawer{animation:view-in .3s cubic-bezier(.22,1,.36,1)}
+.drawer{animation:view-in .18s cubic-bezier(.22,1,.36,1)}
 .play-row{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
 .play-row button{border:1px solid #f0dde2;background:linear-gradient(180deg,#fff,#fdf3f5);border-radius:13px;
   padding:9px 2px;font-family:inherit;font-size:12px;font-weight:650;color:#7a6d68;cursor:pointer;transition:all .18s}
@@ -713,7 +714,7 @@ input[type="range"]::-webkit-slider-thumb:hover{transform:scale(1.12)}
 .chat-log{display:flex;flex-direction:column;gap:8px;height:238px;overflow-y:auto;padding:12px;border-radius:18px;
   background:linear-gradient(180deg,#fdf6f8,#fff);border:1px solid #f4e3e8;scrollbar-width:none}
 .chat-log::-webkit-scrollbar{display:none}
-.chat-msg{display:flex;gap:8px;align-items:flex-end;animation:view-in .28s ease}
+.chat-msg{display:flex;gap:8px;align-items:flex-end;animation:view-in .2s ease}
 .chat-msg.me{flex-direction:row-reverse}
 .chat-msg img{width:30px;height:30px;border-radius:50%;object-fit:cover;border:2px solid #fff;box-shadow:0 0 0 1px #f0d3dc}
 .chat-bubble{max-width:76%;padding:8px 12px;border-radius:16px 16px 16px 6px;background:#fff;border:1px solid #f3dde3;
